@@ -1,8 +1,9 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { ProductGrid } from "@/components/product-grid";
+
 import { CategoryShowcase } from "@/components/category-showcase";
+import { ProductGrid } from "@/components/product-grid";
 import { PromoBanner } from "@/components/promo-banner";
 import { getProducts } from "@/lib/api";
 
@@ -28,10 +29,10 @@ async function FeaturedProducts() {
       <section>
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-20">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <h1 className="text-pretty text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="text-4xl font-bold tracking-tight text-pretty text-foreground sm:text-5xl lg:text-6xl">
               Ship It Shop
             </h1>
-            <p className="mt-4 max-w-xl text-balance text-lg text-muted-foreground">
+            <p className="mt-4 max-w-xl text-lg text-balance text-muted-foreground">
               Premium merchandise for developers who ship fast. High-quality apparel and accessories
               for the modern web.
             </p>

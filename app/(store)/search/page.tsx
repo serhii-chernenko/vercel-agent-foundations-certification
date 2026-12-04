@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+
 import { ProductGrid } from "@/components/product-grid";
 import { getCategories, getProducts } from "@/lib/api";
+
 import { SearchEmpty } from "./search-empty";
 import { SearchForm } from "./search-form";
 

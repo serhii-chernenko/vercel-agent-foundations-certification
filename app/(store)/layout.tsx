@@ -1,9 +1,9 @@
-import { AgentSidebar } from "@/components/agent-sidebar";
 import { AgentPanelSync } from "@/components/agent-panel-sync";
+import { AgentSidebar } from "@/components/agent-sidebar";
 import { CartProvider } from "@/components/cart-provider";
 import { CartSheet } from "@/components/cart-sheet";
-import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { Header } from "@/components/header";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
 export default function StoreLayout({ children }: Readonly<{ children: React.ReactNode }>) {

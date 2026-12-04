@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import Form from "next/form";
 import { Loader2, Search, X } from "lucide-react";
+import Form from "next/form";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -83,18 +84,18 @@ export function SearchForm({ initialQuery, initialCategory, categories }: Search
       className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="relative w-full sm:max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="text"
           name="q"
           placeholder="Search products..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="pl-10 pr-10"
+          className="pr-10 pl-10"
         />
         {isPending ? (
           <Loader2
-            className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
+            className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
             aria-label="Searching"
           />
         ) : (
@@ -102,7 +103,7 @@ export function SearchForm({ initialQuery, initialCategory, categories }: Search
             <button
               type="button"
               onClick={handleClear}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />

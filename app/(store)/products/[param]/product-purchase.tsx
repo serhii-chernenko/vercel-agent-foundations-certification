@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Check, Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+
 import { useCart } from "@/components/cart-provider";
+import { Button } from "@/components/ui/button";
 import { getProductStockAction } from "@/lib/cart-actions";
 import type { Product, StockInfo } from "@/lib/types";
 

@@ -28,12 +28,16 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const isSearching = q.length > 0 || category.length > 0;
 
   const [categories, products] = await Promise.all([
-    getCategories().catch(() => []),
+    getCategories().catch(() => {
+      return [];
+    }),
     getProducts({
       search: q || undefined,
       category: category || undefined,
       limit,
-    }).catch(() => []),
+    }).catch(() => {
+      return [];
+    }),
   ]);
 
   return (

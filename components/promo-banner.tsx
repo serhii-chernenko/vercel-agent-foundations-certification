@@ -2,7 +2,10 @@ import { getPromotion } from "@/lib/api";
 
 export async function PromoBanner() {
   const promo = await getPromotion();
-  if (!promo || !promo.active) return null;
+
+  if (!promo || !promo.active) {
+    return null;
+  }
 
   return (
     <section className="bg-foreground text-background">

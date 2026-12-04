@@ -1,5 +1,6 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
+
+import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,10 @@ interface ProductPageProps {
 export async function generateStaticParams() {
   try {
     const products = await getProducts({ limit: 100 });
-    return products.map((p) => ({ param: p.id }));
+
+    return products.map((p) => {
+      return { param: p.id };
+    });
   } catch {
     return [];
   }
@@ -25,8 +29,10 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { param } = await params;
+
   try {
     const product = await getProductById(param);
+
     return {
       title: product.name,
       description: product.description,
@@ -34,7 +40,9 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
         type: "website",
         title: product.name,
         description: product.description,
-        images: product.images.map((url) => ({ url })),
+        images: product.images.map((url) => {
+          return { url };
+        }),
       },
       twitter: {
         card: "summary_large_image",
@@ -52,10 +60,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const { param } = await params;
 
   let product;
+
   try {
     product = await getProductById(param);
   } catch (err) {
-    if (err instanceof ApiRequestError && err.status === 404) notFound();
+    if (err instanceof ApiRequestError && err.status === 404) {
+      notFound();
+    }
+
     throw err;
   }
 

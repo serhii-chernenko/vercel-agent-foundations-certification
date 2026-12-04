@@ -1,6 +1,6 @@
-import Link from "next/link"
-import Image from "next/image"
-import { ArrowRight } from "lucide-react"
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 
 export function CategoryShowcase() {
   return (
@@ -22,7 +22,7 @@ export function CategoryShowcase() {
             />
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-          
+
           <div className="relative z-10">
             <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-wider text-white/80 backdrop-blur-sm">
               Collection
@@ -53,7 +53,7 @@ export function CategoryShowcase() {
             />
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-white/95 via-white/60 to-transparent" />
-          
+
           <div className="relative z-10">
             <span className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs font-medium uppercase tracking-wider text-foreground/70">
               Essentials
@@ -70,5 +70,5 @@ export function CategoryShowcase() {
         </Link>
       </div>
     </section>
-  )
+  );
 }

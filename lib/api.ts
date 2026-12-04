@@ -25,8 +25,7 @@ import type {
 } from "./types";
 
 const API_BASE_URL =
-  process.env.API_BASE_URL ??
-  "https://vercel-agentic-swag-store-api.vercel.app/api";
+  process.env.API_BASE_URL ?? "https://vercel-agentic-swag-store-api.vercel.app/api";
 const PROTECTION_BYPASS = process.env.BYPASS_SECRET ?? "";
 
 const DEFAULT_REVALIDATE = 300; // 5 minutes for read endpoints
@@ -57,9 +56,7 @@ interface CreateReturnInput {
   callback?: string; // used in phase 3
 }
 
-type ApiResult<T, M = { pagination?: PaginationMeta }> =
-  | ApiSuccess<T, M>
-  | ApiFailure;
+type ApiResult<T, M = { pagination?: PaginationMeta }> = ApiSuccess<T, M> | ApiFailure;
 
 // Append the Vercel deployment-protection bypass as a query param.
 // Some protection configurations only honor the bypass via query (the header
@@ -75,12 +72,7 @@ export class ApiRequestError extends Error {
   status: number;
   code?: string;
   details?: unknown;
-  constructor(
-    status: number,
-    code: string | undefined,
-    message: string,
-    details?: unknown,
-  ) {
+  constructor(status: number, code: string | undefined, message: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
@@ -88,10 +80,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, cartToken, cache, next } = options;
 
   const headers: Record<string, string> = {
@@ -113,12 +102,7 @@ async function request<T>(
     res = await fetch(withBypass(path), init);
   } catch (err) {
     console.error(`[api] ${method} ${path} network error:`, err);
-    throw new ApiRequestError(
-      0,
-      "NETWORK_ERROR",
-      `Network request failed: ${method} ${path}`,
-      err,
-    );
+    throw new ApiRequestError(0, "NETWORK_ERROR", `Network request failed: ${method} ${path}`, err);
   }
 
   let json: ApiResult<T> | undefined;
@@ -179,12 +163,7 @@ async function requestWithMeta<T, M>(
     res = await fetch(withBypass(path), init);
   } catch (err) {
     console.error(`[api] ${method} ${path} network error:`, err);
-    throw new ApiRequestError(
-      0,
-      "NETWORK_ERROR",
-      `Network request failed: ${method} ${path}`,
-      err,
-    );
+    throw new ApiRequestError(0, "NETWORK_ERROR", `Network request failed: ${method} ${path}`, err);
   }
 
   let json: ApiResult<T, M> | undefined;
@@ -213,11 +192,7 @@ async function requestWithMeta<T, M>(
   }
 
   if (json.meta === undefined) {
-    const error = new ApiRequestError(
-      res.status,
-      undefined,
-      `API response missing meta: ${path}`,
-    );
+    const error = new ApiRequestError(res.status, undefined, `API response missing meta: ${path}`);
     console.error(`[api] ${method} ${path} failed:`, {
       status: error.status,
       message: error.message,
@@ -236,17 +211,14 @@ export interface GetProductsParams {
   featured?: boolean;
 }
 
-export async function getProducts(
-  params: GetProductsParams = {},
-): Promise<Product[]> {
+export async function getProducts(params: GetProductsParams = {}): Promise<Product[]> {
   console.log("[getProducts]", params);
   const qs = new URLSearchParams();
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
   if (params.category) qs.set("category", params.category);
   if (params.search) qs.set("search", params.search);
-  if (params.featured !== undefined)
-    qs.set("featured", params.featured ? "true" : "false");
+  if (params.featured !== undefined) qs.set("featured", params.featured ? "true" : "false");
 
   const path = qs.toString() ? `/products?${qs}` : "/products";
   return request<Product[]>(path, {
@@ -305,21 +277,12 @@ export async function cartCreate(): Promise<{
     cache: "no-store",
   });
   if (!res.ok) {
-    throw new ApiRequestError(
-      res.status,
-      undefined,
-      `cartCreate failed: ${res.status}`,
-    );
+    throw new ApiRequestError(res.status, undefined, `cartCreate failed: ${res.status}`);
   }
   const token = res.headers.get("x-cart-token") ?? "";
   const json = (await res.json()) as ApiResult<CartWithProducts>;
   if (!json.success) {
-    throw new ApiRequestError(
-      res.status,
-      json.error.code,
-      json.error.message,
-      json.error.details,
-    );
+    throw new ApiRequestError(res.status, json.error.code, json.error.message, json.error.details);
   }
   return { token: token || json.data.token, cart: json.data };
 }
@@ -357,10 +320,7 @@ export async function cartUpdate(
   });
 }
 
-export async function cartRemove(
-  token: string,
-  productId: string,
-): Promise<CartWithProducts> {
+export async function cartRemove(token: string, productId: string): Promise<CartWithProducts> {
   return request<CartWithProducts>(`/cart/${encodeURIComponent(productId)}`, {
     method: "DELETE",
     cartToken: token,
@@ -389,9 +349,7 @@ export async function notifyReturnInProcess(orderId: string): Promise<void> {
   );
 }
 
-export async function preauthorizeRefund(
-  orderId: string,
-): Promise<RefundPreauthorization> {
+export async function preauthorizeRefund(orderId: string): Promise<RefundPreauthorization> {
   return request<RefundPreauthorization>("/refunds/preauthorize", {
     method: "POST",
     body: { orderId },
@@ -428,9 +386,7 @@ export async function getBackOfficeReturns(
   if (params.decision) qs.set("decision", params.decision);
   if (params.limit) qs.set("limit", String(params.limit));
 
-  const path = qs.toString()
-    ? `/back-office/returns?${qs}`
-    : "/back-office/returns";
+  const path = qs.toString() ? `/back-office/returns?${qs}` : "/back-office/returns";
   return requestWithMeta<Return[], BackOfficeDateRangeMeta>(path, {
     cache: "no-store",
   });

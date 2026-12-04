@@ -21,12 +21,11 @@ export function LoginForm({ hasError }: LoginFormProps) {
           type="password"
           autoComplete="current-password"
           required
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- single-field login page, focus is expected
           autoFocus
         />
       </div>
-      {hasError && (
-        <p className="text-sm text-destructive">Incorrect password.</p>
-      )}
+      {hasError && <p className="text-sm text-destructive">Incorrect password.</p>}
       <SubmitButton />
     </form>
   );

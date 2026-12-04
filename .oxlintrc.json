@@ -141,7 +141,8 @@
         "next": "*"
       }
     ],
-    "arrow-body-style": ["error", "always"]
+    "arrow-body-style": ["error", "always"],
+    "typescript/consistent-type-definitions": ["error", "interface"]
   },
   "overrides": [
     {

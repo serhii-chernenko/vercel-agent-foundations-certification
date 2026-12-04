@@ -10,6 +10,9 @@
  *
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/chat-agent
  */
+
+import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
+
 import { useState } from "react";
 
 import {
@@ -21,7 +24,6 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
-  type PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -44,7 +46,9 @@ export function AgentChat() {
           <PromptInputBody>
             <PromptInputTextarea
               value={input}
-              onChange={(e) => setInput(e.currentTarget.value)}
+              onChange={(e) => {
+                return setInput(e.currentTarget.value);
+              }}
               placeholder="Ask the agent"
             />
           </PromptInputBody>

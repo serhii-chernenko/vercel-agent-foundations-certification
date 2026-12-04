@@ -1,5 +1,9 @@
 "use client";
 
+import type { ReactNode } from "react";
+
+import type { CartItemWithProduct, CartWithProducts, Product } from "@/lib/types";
+
 import {
   createContext,
   useCallback,
@@ -8,7 +12,6 @@ import {
   useOptimistic,
   useState,
   useTransition,
-  type ReactNode,
 } from "react";
 
 import {
@@ -17,7 +20,6 @@ import {
   removeCartItemAction,
   updateCartItemAction,
 } from "@/lib/cart-actions";
-import type { CartItemWithProduct, CartWithProducts, Product } from "@/lib/types";
 
 interface CartContextType {
   cart: CartWithProducts;
@@ -49,8 +51,13 @@ type OptimisticAction =
   | { type: "remove"; productId: string };
 
 function recompute(items: CartItemWithProduct[], currency: string): CartWithProducts {
-  const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
-  const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  const totalItems = items.reduce((sum, i) => {
+    return sum + i.quantity;
+  }, 0);
+  const subtotal = items.reduce((sum, i) => {
+    return sum + i.lineTotal;
+  }, 0);
+
   return {
     token: "",
     items,
@@ -66,17 +73,19 @@ function reducer(state: CartWithProducts, action: OptimisticAction): CartWithPro
   switch (action.type) {
     case "add": {
       const { product, quantity } = action;
-      const existing = state.items.find((i) => i.productId === product.id);
+      const existing = state.items.find((i) => {
+        return i.productId === product.id;
+      });
       const items = existing
-        ? state.items.map((i) =>
-            i.productId === product.id
+        ? state.items.map((i) => {
+            return i.productId === product.id
               ? {
                   ...i,
                   quantity: i.quantity + quantity,
                   lineTotal: (i.quantity + quantity) * product.price,
                 }
-              : i,
-          )
+              : i;
+          })
         : [
             ...state.items,
             {
@@ -87,25 +96,32 @@ function reducer(state: CartWithProducts, action: OptimisticAction): CartWithPro
               lineTotal: product.price * quantity,
             },
           ];
+
       return recompute(items, state.currency || product.currency);
     }
     case "update": {
       const items =
         action.quantity <= 0
-          ? state.items.filter((i) => i.productId !== action.productId)
-          : state.items.map((i) =>
-              i.productId === action.productId
+          ? state.items.filter((i) => {
+              return i.productId !== action.productId;
+            })
+          : state.items.map((i) => {
+              return i.productId === action.productId
                 ? {
                     ...i,
                     quantity: action.quantity,
                     lineTotal: action.quantity * i.product.price,
                   }
-                : i,
-            );
+                : i;
+            });
+
       return recompute(items, state.currency);
     }
     case "remove": {
-      const items = state.items.filter((i) => i.productId !== action.productId);
+      const items = state.items.filter((i) => {
+        return i.productId !== action.productId;
+      });
+
       return recompute(items, state.currency);
     }
   }
@@ -127,9 +143,12 @@ export function CartProvider({ children }: CartProviderProps) {
   // Hydrate from the session cookie after mount so the rest of the app stays static.
   useEffect(() => {
     let cancelled = false;
+
     getCartAction()
       .then((server) => {
-        if (!cancelled) setCart(server);
+        if (!cancelled) {
+          setCart(server);
+        }
       })
       .catch(() => {
         // No-op: leave cart empty if the API is unreachable.
@@ -139,8 +158,12 @@ export function CartProvider({ children }: CartProviderProps) {
     };
   }, []);
 
-  const openCart = useCallback(() => setIsOpen(true), []);
-  const closeCart = useCallback(() => setIsOpen(false), []);
+  const openCart = useCallback(() => {
+    return setIsOpen(true);
+  }, []);
+  const closeCart = useCallback(() => {
+    return setIsOpen(false);
+  }, []);
 
   const addToCart = useCallback(
     (product: Product, quantity: number) => {
@@ -148,6 +171,7 @@ export function CartProvider({ children }: CartProviderProps) {
         applyOptimistic({ type: "add", product, quantity });
         try {
           const updated = await addToCartAction(product.id, quantity);
+
           setCart(updated);
         } catch (err) {
           console.error("addToCart failed", err);
@@ -163,6 +187,7 @@ export function CartProvider({ children }: CartProviderProps) {
         applyOptimistic({ type: "update", productId, quantity });
         try {
           const updated = await updateCartItemAction(productId, quantity);
+
           setCart(updated);
         } catch (err) {
           console.error("updateQuantity failed", err);
@@ -178,6 +203,7 @@ export function CartProvider({ children }: CartProviderProps) {
         applyOptimistic({ type: "remove", productId });
         try {
           const updated = await removeCartItemAction(productId);
+
           setCart(updated);
         } catch (err) {
           console.error("removeFromCart failed", err);
@@ -208,8 +234,10 @@ export function CartProvider({ children }: CartProviderProps) {
 
 export function useCart() {
   const context = useContext(CartContext);
+
   if (context === undefined) {
     throw new Error("useCart must be used within a CartProvider");
   }
+
   return context;
 }

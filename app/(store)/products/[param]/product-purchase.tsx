@@ -1,12 +1,13 @@
 "use client";
 
+import type { Product, StockInfo } from "@/lib/types";
+
 import { Check, Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useCart } from "@/components/cart-provider";
 import { Button } from "@/components/ui/button";
 import { getProductStockAction } from "@/lib/cart-actions";
-import type { Product, StockInfo } from "@/lib/types";
 
 interface ProductPurchaseProps {
   product: Product;
@@ -25,13 +26,18 @@ export function ProductPurchase({ product }: ProductPurchaseProps) {
     const tick = async () => {
       try {
         const next = await getProductStockAction(product.id);
-        if (!cancelled) setStock(next);
+
+        if (!cancelled) {
+          setStock(next);
+        }
       } catch {
         // Keep last known stock; failure is rare and the user can retry.
       }
     };
+
     tick();
     const id = setInterval(tick, STOCK_REFRESH_MS);
+
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -51,14 +57,21 @@ export function ProductPurchase({ product }: ProductPurchaseProps) {
   const maxQty = stock ? Math.max(1, stock.stock) : 1;
 
   const handleDecrement = () => {
-    if (quantity > 1) setQuantity(quantity - 1);
+    if (quantity > 1) {
+      setQuantity(quantity - 1);
+    }
   };
   const handleIncrement = () => {
-    if (quantity < maxQty) setQuantity(quantity + 1);
+    if (quantity < maxQty) {
+      setQuantity(quantity + 1);
+    }
   };
 
   const handleAddToCart = () => {
-    if (isOutOfStock || isLoadingStock) return;
+    if (isOutOfStock || isLoadingStock) {
+      return;
+    }
+
     addToCart(product, quantity);
     setIsAdded(true);
     openCart();

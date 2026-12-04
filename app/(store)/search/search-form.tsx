@@ -1,5 +1,7 @@
 "use client";
 
+import type { Category } from "@/lib/types";
+
 import { Loader2, Search, X } from "lucide-react";
 import Form from "next/form";
 import { useRouter } from "next/navigation";
@@ -13,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Category } from "@/lib/types";
 
 interface SearchFormProps {
   initialQuery: string;
@@ -29,11 +30,21 @@ function buildHref(query: string, category: string) {
   // Seed from the live URL so unrelated params (e.g. the agent panel's
   // `chat`) survive search navigations; delete-on-empty to keep clearing.
   const params = new URLSearchParams(window.location.search);
-  if (query) params.set("q", query);
-  else params.delete("q");
-  if (category) params.set("category", category);
-  else params.delete("category");
+
+  if (query) {
+    params.set("q", query);
+  } else {
+    params.delete("q");
+  }
+
+  if (category) {
+    params.set("category", category);
+  } else {
+    params.delete("category");
+  }
+
   const qs = params.toString();
+
   return qs ? `/search?${qs}` : "/search";
 }
 
@@ -53,18 +64,28 @@ export function SearchForm({ initialQuery, initialCategory, categories }: Search
 
   // Auto-search after >= 3 chars (or when cleared), debounced.
   useEffect(() => {
-    if (query === initialQuery) return;
-    if (query.length > 0 && query.length < AUTO_TRIGGER_MIN) return;
+    if (query === initialQuery) {
+      return;
+    }
+
+    if (query.length > 0 && query.length < AUTO_TRIGGER_MIN) {
+      return;
+    }
+
     const t = setTimeout(() => {
       startTransition(() => {
         router.replace(buildHref(query, category), { scroll: false });
       });
     }, DEBOUNCE_MS);
-    return () => clearTimeout(t);
+
+    return () => {
+      return clearTimeout(t);
+    };
   }, [query, category, initialQuery, router]);
 
   const handleCategoryChange = (next: string) => {
     const value = next === ALL_VALUE ? "" : next;
+
     setCategory(value);
     startTransition(() => {
       router.replace(buildHref(query, value), { scroll: false });
@@ -90,7 +111,9 @@ export function SearchForm({ initialQuery, initialCategory, categories }: Search
           name="q"
           placeholder="Search products..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            return setQuery(e.target.value);
+          }}
           className="pr-10 pl-10"
         />
         {isPending ? (
@@ -119,11 +142,13 @@ export function SearchForm({ initialQuery, initialCategory, categories }: Search
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL_VALUE}>All categories</SelectItem>
-          {categories.map((cat) => (
-            <SelectItem key={cat.slug} value={cat.slug}>
-              {cat.name}
-            </SelectItem>
-          ))}
+          {categories.map((cat) => {
+            return (
+              <SelectItem key={cat.slug} value={cat.slug}>
+                {cat.name}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
     </Form>

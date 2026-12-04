@@ -1,10 +1,11 @@
 "use server";
 
+import type { CartWithProducts, StockInfo } from "./types";
+
 import { updateTag } from "next/cache";
 
 import { cartAdd, cartGet, cartRemove, cartUpdate, getProductStock } from "./api";
 import { getCartToken, getOrCreateCartToken } from "./cart-token";
-import type { CartWithProducts, StockInfo } from "./types";
 
 const EMPTY_CART: CartWithProducts = {
   token: "",
@@ -18,7 +19,11 @@ const EMPTY_CART: CartWithProducts = {
 
 export async function getCartAction(): Promise<CartWithProducts> {
   const token = await getCartToken();
-  if (!token) return EMPTY_CART;
+
+  if (!token) {
+    return EMPTY_CART;
+  }
+
   try {
     return await cartGet(token);
   } catch {
@@ -32,6 +37,7 @@ export async function addToCartAction(
 ): Promise<CartWithProducts> {
   const token = await getOrCreateCartToken();
   const cart = await cartAdd(token, productId, quantity);
+
   updateTag("cart");
   return cart;
 }
@@ -41,16 +47,26 @@ export async function updateCartItemAction(
   quantity: number,
 ): Promise<CartWithProducts> {
   const token = await getCartToken();
-  if (!token) return EMPTY_CART;
+
+  if (!token) {
+    return EMPTY_CART;
+  }
+
   const cart = await cartUpdate(token, productId, quantity);
+
   updateTag("cart");
   return cart;
 }
 
 export async function removeCartItemAction(productId: string): Promise<CartWithProducts> {
   const token = await getCartToken();
-  if (!token) return EMPTY_CART;
+
+  if (!token) {
+    return EMPTY_CART;
+  }
+
   const cart = await cartRemove(token, productId);
+
   updateTag("cart");
   return cart;
 }

@@ -1,6 +1,17 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "sortImports": true,
+  "sortImports": {
+    "groups": [
+      ["type-builtin", "type-external"],
+      ["type-internal", "type-subpath", "type-parent", "type-sibling", "type-index"],
+      "builtin",
+      "external",
+      ["internal", "subpath"],
+      ["parent", "sibling", "index"],
+      "style",
+      "unknown"
+    ]
+  },
   "sortTailwindcss": {
     "stylesheet": "./app/globals.css",
     "functions": ["cn", "cva"]

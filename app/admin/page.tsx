@@ -1,9 +1,10 @@
+import { Bot } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bot } from "lucide-react";
-import { logoutAction } from "@/lib/admin-actions";
-import { Button } from "@/components/ui/button";
+
 import { AdminAgentChat } from "@/components/admin-agent-chat";
+import { Button } from "@/components/ui/button";
+import { logoutAction } from "@/lib/admin-actions";
 
 export const metadata: Metadata = {
   title: "Store Admin Agent",

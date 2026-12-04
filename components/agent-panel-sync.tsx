@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef } from "react";
+
 import { useSidebar } from "@/components/ui/sidebar";
 
 // Presence-based: the agent panel is open iff the `chat` param exists.

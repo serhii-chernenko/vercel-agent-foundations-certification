@@ -1,10 +1,12 @@
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+
 import { ApiRequestError, getProductById, getProducts } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+
 import { ProductPurchase } from "./product-purchase";
 import { RelatedProducts } from "./related-products";
 
@@ -84,7 +86,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </div>
 
         <div className="flex flex-col">
-          <p className="text-sm capitalize text-muted-foreground">{product.category}</p>
+          <p className="text-sm text-muted-foreground capitalize">{product.category}</p>
           <h1 className="mt-1 text-3xl font-bold text-foreground">{product.name}</h1>
           <p className="mt-4 text-2xl font-semibold text-foreground">
             {formatPrice(product.price, product.currency)}

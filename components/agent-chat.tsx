@@ -18,7 +18,7 @@ import type { ShoppingAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { Bot, RotateCcw } from "lucide-react";
+import { Bot, RefreshCcw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -79,6 +79,7 @@ function hasText(message: ShoppingAgentUIMessage | undefined) {
 
 export function AgentChat() {
   const [input, setInput] = useState("");
+  const [isStopped, setIsStopped] = useState(false);
   const { messages, sendMessage, status, stop, error, regenerate } =
     useChat<ShoppingAgentUIMessage>({
       transport: new DefaultChatTransport({ api: "/api/chat" }),
@@ -87,6 +88,17 @@ export function AgentChat() {
   const lastMessage = messages.at(-1);
   const isBusy = status === "submitted" || status === "streaming";
   const isAwaitingFirstChunk = isBusy && (lastMessage?.role === "user" || !hasText(lastMessage));
+  const canRegenerate = isStopped && !isBusy && !input.trim();
+
+  const handleStop = () => {
+    stop();
+    setIsStopped(true);
+  };
+
+  const handleRegenerate = () => {
+    setIsStopped(false);
+    regenerate();
+  };
 
   const handleSubmit = (message: PromptInputMessage) => {
     const text = message.text.trim();
@@ -95,6 +107,7 @@ export function AgentChat() {
       return;
     }
 
+    setIsStopped(false);
     sendMessage({ text });
     setInput("");
   };
@@ -140,13 +153,7 @@ export function AgentChat() {
             <ChatBubble from="assistant">
               <div role="alert" className="flex flex-col items-start gap-3">
                 <p>Sorry, something went wrong while answering. Please try again.</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    regenerate();
-                  }}
-                >
+                <Button variant="outline" size="sm" onClick={handleRegenerate}>
                   <RotateCcw />
                   Try again
                 </Button>
@@ -170,7 +177,17 @@ export function AgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status={status} onStop={stop} disabled={!isBusy && !input.trim()} />
+            {canRegenerate ? (
+              <PromptInputSubmit type="button" aria-label="Regenerate" onClick={handleRegenerate}>
+                <RefreshCcw className="size-4" />
+              </PromptInputSubmit>
+            ) : (
+              <PromptInputSubmit
+                status={status}
+                onStop={handleStop}
+                disabled={!isBusy && !input.trim()}
+              />
+            )}
           </PromptInputFooter>
         </PromptInput>
       </div>

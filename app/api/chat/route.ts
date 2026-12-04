@@ -10,6 +10,7 @@
  */
 
 import { createAgentUIStreamResponse } from "ai";
+
 import { shoppingAgent } from "@/lib/agent";
 
 export async function POST(request: Request) {

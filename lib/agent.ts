@@ -10,6 +10,7 @@
  */
 
 import type { InferAgentUIMessage } from "ai";
+
 import { ToolLoopAgent } from "ai";
 
 export const SHOPPING_AGENT_MODEL = "openai/gpt-5-mini";

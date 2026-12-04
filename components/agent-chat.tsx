@@ -18,7 +18,7 @@ import type { ShoppingAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { Bot } from "lucide-react";
+import { Bot, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -37,6 +37,7 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 const BUBBLE_CLASS = [
@@ -78,9 +79,10 @@ function hasText(message: ShoppingAgentUIMessage | undefined) {
 
 export function AgentChat() {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status } = useChat<ShoppingAgentUIMessage>({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
-  });
+  const { messages, sendMessage, status, stop, error, regenerate } =
+    useChat<ShoppingAgentUIMessage>({
+      transport: new DefaultChatTransport({ api: "/api/chat" }),
+    });
 
   const lastMessage = messages.at(-1);
   const isBusy = status === "submitted" || status === "streaming";
@@ -89,7 +91,7 @@ export function AgentChat() {
   const handleSubmit = (message: PromptInputMessage) => {
     const text = message.text.trim();
 
-    if (!text) {
+    if (!text || isBusy) {
       return;
     }
 
@@ -133,6 +135,24 @@ export function AgentChat() {
               </div>
             </ChatBubble>
           )}
+
+          {error && !isBusy && (
+            <ChatBubble from="assistant">
+              <div role="alert" className="flex flex-col items-start gap-3">
+                <p>Sorry, something went wrong while answering. Please try again.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    regenerate();
+                  }}
+                >
+                  <RotateCcw />
+                  Try again
+                </Button>
+              </div>
+            </ChatBubble>
+          )}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
@@ -150,7 +170,7 @@ export function AgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status={status} disabled={!input.trim() || status !== "ready"} />
+            <PromptInputSubmit status={status} onStop={stop} disabled={!isBusy && !input.trim()} />
           </PromptInputFooter>
         </PromptInput>
       </div>

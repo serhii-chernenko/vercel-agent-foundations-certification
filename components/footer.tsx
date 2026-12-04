@@ -1,4 +1,4 @@
-import { Github } from "lucide-react"
+import { Github } from "lucide-react";
 
 export function Footer() {
   return (
@@ -32,5 +32,5 @@ export function Footer() {
         </a>
       </div>
     </footer>
-  )
+  );
 }

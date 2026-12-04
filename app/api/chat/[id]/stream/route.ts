@@ -7,7 +7,6 @@
  */
 
 export const POST = async () =>
-  new Response(
-    "Not implemented yet — finish the chat-agent workshop step to enable this route.",
-    { status: 501 },
-  );
+  new Response("Not implemented yet — finish the chat-agent workshop step to enable this route.", {
+    status: 501,
+  });

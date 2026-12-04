@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import Image from "next/image"
-import Link from "next/link"
-import { Minus, Plus, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import Image from "next/image";
+import Link from "next/link";
+import { Minus, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -11,22 +11,15 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { useCart } from "@/components/cart-provider"
-import { formatPrice } from "@/lib/format"
+} from "@/components/ui/sheet";
+import { useCart } from "@/components/cart-provider";
+import { formatPrice } from "@/lib/format";
 
 export function CartSheet() {
-  const {
-    isOpen,
-    closeCart,
-    cart,
-    itemCount,
-    removeFromCart,
-    updateQuantity,
-  } = useCart()
+  const { isOpen, closeCart, cart, itemCount, removeFromCart, updateQuantity } = useCart();
 
-  const items = cart.items
-  const currency = cart.currency || "USD"
+  const items = cart.items;
+  const currency = cart.currency || "USD";
 
   return (
     <Sheet open={isOpen} onOpenChange={closeCart}>
@@ -84,9 +77,7 @@ export function CartSheet() {
                         </p>
                         <div className="mt-2 flex items-center gap-2">
                           <button
-                            onClick={() =>
-                              updateQuantity(item.productId, item.quantity - 1)
-                            }
+                            onClick={() => updateQuantity(item.productId, item.quantity - 1)}
                             className="flex h-6 w-6 items-center justify-center rounded border border-border text-muted-foreground hover:text-foreground"
                             aria-label="Decrease quantity"
                           >
@@ -96,9 +87,7 @@ export function CartSheet() {
                             {item.quantity}
                           </span>
                           <button
-                            onClick={() =>
-                              updateQuantity(item.productId, item.quantity + 1)
-                            }
+                            onClick={() => updateQuantity(item.productId, item.quantity + 1)}
                             className="flex h-6 w-6 items-center justify-center rounded border border-border text-muted-foreground hover:text-foreground"
                             aria-label="Increase quantity"
                           >
@@ -127,14 +116,12 @@ export function CartSheet() {
                 <Button disabled className="w-full">
                   Checkout
                 </Button>
-                <p className="text-center text-xs text-muted-foreground">
-                  Checkout coming soon
-                </p>
+                <p className="text-center text-xs text-muted-foreground">Checkout coming soon</p>
               </div>
             </SheetFooter>
           </>
         )}
       </SheetContent>
     </Sheet>
-  )
+  );
 }

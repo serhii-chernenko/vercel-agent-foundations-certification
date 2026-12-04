@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { ShoppingBag } from "lucide-react"
-import { useCart } from "@/components/cart-provider"
+import { ShoppingBag } from "lucide-react";
+import { useCart } from "@/components/cart-provider";
 
 export function CartButton() {
-  const { itemCount, openCart } = useCart()
+  const { itemCount, openCart } = useCart();
 
   return (
     <button
@@ -19,5 +19,5 @@ export function CartButton() {
         </span>
       )}
     </button>
-  )
+  );
 }

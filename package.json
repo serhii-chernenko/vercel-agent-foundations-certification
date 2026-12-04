@@ -104,6 +104,7 @@
     "*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}": [
       "oxlint --fix",
       "oxfmt --write"
-    ]
+    ],
+    "*.{json,jsonc,md,css}": "oxfmt --write --no-error-on-unmatched-pattern"
   }
 }

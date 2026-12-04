@@ -21,7 +21,9 @@ export default function HomePage() {
 }
 
 async function FeaturedProducts() {
-  const products = await getProducts({ featured: true, limit: 4 }).catch(() => []);
+  const products = await getProducts({ featured: true, limit: 4 }).catch(() => {
+    return [];
+  });
   const hero = products[0];
 
   return (

@@ -10,6 +10,9 @@
  *
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/admin-chat-agent
  */
+
+import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
+
 import { useState } from "react";
 
 import {
@@ -21,7 +24,6 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
-  type PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -48,15 +50,17 @@ export function AdminAgentChat() {
 
       <div className="flex flex-col gap-3 border-t p-3">
         <Suggestions>
-          {SUGGESTIONS.map((s) => (
-            <Suggestion key={s} suggestion={s} />
-          ))}
+          {SUGGESTIONS.map((s) => {
+            return <Suggestion key={s} suggestion={s} />;
+          })}
         </Suggestions>
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputBody>
             <PromptInputTextarea
               value={input}
-              onChange={(e) => setInput(e.currentTarget.value)}
+              onChange={(e) => {
+                return setInput(e.currentTarget.value);
+              }}
               placeholder="Ask the admin agent…"
             />
           </PromptInputBody>

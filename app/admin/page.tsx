@@ -1,5 +1,6 @@
-import { Bot } from "lucide-react";
 import type { Metadata } from "next";
+
+import { Bot } from "lucide-react";
 import Link from "next/link";
 
 import { AdminAgentChat } from "@/components/admin-agent-chat";

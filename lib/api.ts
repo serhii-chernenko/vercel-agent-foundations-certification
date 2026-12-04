@@ -63,8 +63,13 @@ type ApiResult<T, M = { pagination?: PaginationMeta }> = ApiSuccess<T, M> | ApiF
 // variant requires a cookie round-trip that server-side `fetch` won't follow).
 function withBypass(path: string): string {
   const url = `${API_BASE_URL}${path}`;
-  if (!PROTECTION_BYPASS) return url;
+
+  if (!PROTECTION_BYPASS) {
+    return url;
+  }
+
   const sep = url.includes("?") ? "&" : "?";
+
   return `${url}${sep}x-vercel-protection-bypass=${encodeURIComponent(PROTECTION_BYPASS)}`;
 }
 
@@ -86,18 +91,31 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const headers: Record<string, string> = {
     "x-vercel-protection-bypass": PROTECTION_BYPASS,
   };
-  if (cartToken) headers["x-cart-token"] = cartToken;
-  if (body !== undefined) headers["content-type"] = "application/json";
+
+  if (cartToken) {
+    headers["x-cart-token"] = cartToken;
+  }
+
+  if (body !== undefined) {
+    headers["content-type"] = "application/json";
+  }
 
   const init: RequestInit & { next?: RequestOptions["next"] } = {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
-  if (cache) init.cache = cache;
-  if (next) init.next = next;
+
+  if (cache) {
+    init.cache = cache;
+  }
+
+  if (next) {
+    init.next = next;
+  }
 
   let res: Response;
+
   try {
     res = await fetch(withBypass(path), init);
   } catch (err) {
@@ -106,6 +124,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   let json: ApiResult<T> | undefined;
+
   try {
     json = (await res.json()) as ApiResult<T>;
   } catch {
@@ -120,6 +139,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       apiErr?.message ?? `API request failed: ${res.status} ${path}`,
       apiErr?.details,
     );
+
     // Expected 404s (e.g. no active promotion) are swallowed by callers; don't
     // pollute logs with them. Log every other failure once, here.
     if (res.status !== 404) {
@@ -129,6 +149,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         message: error.message,
       });
     }
+
     throw error;
   }
 
@@ -147,18 +168,31 @@ async function requestWithMeta<T, M>(
   const headers: Record<string, string> = {
     "x-vercel-protection-bypass": PROTECTION_BYPASS,
   };
-  if (cartToken) headers["x-cart-token"] = cartToken;
-  if (body !== undefined) headers["content-type"] = "application/json";
+
+  if (cartToken) {
+    headers["x-cart-token"] = cartToken;
+  }
+
+  if (body !== undefined) {
+    headers["content-type"] = "application/json";
+  }
 
   const init: RequestInit & { next?: RequestOptions["next"] } = {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
-  if (cache) init.cache = cache;
-  if (next) init.next = next;
+
+  if (cache) {
+    init.cache = cache;
+  }
+
+  if (next) {
+    init.next = next;
+  }
 
   let res: Response;
+
   try {
     res = await fetch(withBypass(path), init);
   } catch (err) {
@@ -167,6 +201,7 @@ async function requestWithMeta<T, M>(
   }
 
   let json: ApiResult<T, M> | undefined;
+
   try {
     json = (await res.json()) as ApiResult<T, M>;
   } catch {
@@ -181,6 +216,7 @@ async function requestWithMeta<T, M>(
       apiErr?.message ?? `API request failed: ${res.status} ${path}`,
       apiErr?.details,
     );
+
     if (res.status !== 404) {
       console.error(`[api] ${method} ${path} failed:`, {
         status: error.status,
@@ -188,11 +224,13 @@ async function requestWithMeta<T, M>(
         message: error.message,
       });
     }
+
     throw error;
   }
 
   if (json.meta === undefined) {
     const error = new ApiRequestError(res.status, undefined, `API response missing meta: ${path}`);
+
     console.error(`[api] ${method} ${path} failed:`, {
       status: error.status,
       message: error.message,
@@ -214,13 +252,29 @@ export interface GetProductsParams {
 export async function getProducts(params: GetProductsParams = {}): Promise<Product[]> {
   console.log("[getProducts]", params);
   const qs = new URLSearchParams();
-  if (params.page) qs.set("page", String(params.page));
-  if (params.limit) qs.set("limit", String(params.limit));
-  if (params.category) qs.set("category", params.category);
-  if (params.search) qs.set("search", params.search);
-  if (params.featured !== undefined) qs.set("featured", params.featured ? "true" : "false");
+
+  if (params.page) {
+    qs.set("page", String(params.page));
+  }
+
+  if (params.limit) {
+    qs.set("limit", String(params.limit));
+  }
+
+  if (params.category) {
+    qs.set("category", params.category);
+  }
+
+  if (params.search) {
+    qs.set("search", params.search);
+  }
+
+  if (params.featured !== undefined) {
+    qs.set("featured", params.featured ? "true" : "false");
+  }
 
   const path = qs.toString() ? `/products?${qs}` : "/products";
+
   return request<Product[]>(path, {
     next: { revalidate: DEFAULT_REVALIDATE, tags: ["products"] },
   });
@@ -248,7 +302,10 @@ export async function getPromotion(): Promise<Promotion | null> {
       next: { revalidate: 60, tags: ["promotion"] },
     });
   } catch (err) {
-    if (err instanceof ApiRequestError && err.status === 404) return null;
+    if (err instanceof ApiRequestError && err.status === 404) {
+      return null;
+    }
+
     throw err;
   }
 }
@@ -276,14 +333,18 @@ export async function cartCreate(): Promise<{
     },
     cache: "no-store",
   });
+
   if (!res.ok) {
     throw new ApiRequestError(res.status, undefined, `cartCreate failed: ${res.status}`);
   }
+
   const token = res.headers.get("x-cart-token") ?? "";
   const json = (await res.json()) as ApiResult<CartWithProducts>;
+
   if (!json.success) {
     throw new ApiRequestError(res.status, json.error.code, json.error.message, json.error.details);
   }
+
   return { token: token || json.data.token, cart: json.data };
 }
 
@@ -380,13 +441,29 @@ export async function getBackOfficeReturns(
   params: GetBackOfficeReturnsParams = {},
 ): Promise<{ data: Return[]; meta: BackOfficeDateRangeMeta }> {
   const qs = new URLSearchParams();
-  if (params.from) qs.set("from", params.from);
-  if (params.to) qs.set("to", params.to);
-  if (params.status) qs.set("status", params.status);
-  if (params.decision) qs.set("decision", params.decision);
-  if (params.limit) qs.set("limit", String(params.limit));
+
+  if (params.from) {
+    qs.set("from", params.from);
+  }
+
+  if (params.to) {
+    qs.set("to", params.to);
+  }
+
+  if (params.status) {
+    qs.set("status", params.status);
+  }
+
+  if (params.decision) {
+    qs.set("decision", params.decision);
+  }
+
+  if (params.limit) {
+    qs.set("limit", String(params.limit));
+  }
 
   const path = qs.toString() ? `/back-office/returns?${qs}` : "/back-office/returns";
+
   return requestWithMeta<Return[], BackOfficeDateRangeMeta>(path, {
     cache: "no-store",
   });
@@ -410,17 +487,39 @@ export async function getBackOfficeSupportTickets(
   params: GetBackOfficeSupportTicketsParams = {},
 ): Promise<{ data: SupportTicket[]; meta: BackOfficeDateRangeMeta }> {
   const qs = new URLSearchParams();
-  if (params.from) qs.set("from", params.from);
-  if (params.to) qs.set("to", params.to);
-  if (params.status) qs.set("status", params.status);
-  if (params.priority) qs.set("priority", params.priority);
-  if (params.category) qs.set("category", params.category);
-  if (params.assignee) qs.set("assignee", params.assignee);
-  if (params.limit) qs.set("limit", String(params.limit));
+
+  if (params.from) {
+    qs.set("from", params.from);
+  }
+
+  if (params.to) {
+    qs.set("to", params.to);
+  }
+
+  if (params.status) {
+    qs.set("status", params.status);
+  }
+
+  if (params.priority) {
+    qs.set("priority", params.priority);
+  }
+
+  if (params.category) {
+    qs.set("category", params.category);
+  }
+
+  if (params.assignee) {
+    qs.set("assignee", params.assignee);
+  }
+
+  if (params.limit) {
+    qs.set("limit", String(params.limit));
+  }
 
   const path = qs.toString()
     ? `/back-office/support-tickets?${qs}`
     : "/back-office/support-tickets";
+
   return requestWithMeta<SupportTicket[], BackOfficeDateRangeMeta>(path, {
     cache: "no-store",
   });
@@ -443,22 +542,32 @@ export async function getBackOfficeStock(
   params: GetBackOfficeStockParams = {},
 ): Promise<{ data: StockEntry[]; meta: BackOfficeStockMeta }> {
   const qs = new URLSearchParams();
+
   if (params.productIds && params.productIds.length > 0) {
     qs.set("productIds", params.productIds.join(","));
   }
+
   // Spec defines lowStock/inStock as a string enum of "true"|"false".
   if (params.lowStock !== undefined) {
     qs.set("lowStock", params.lowStock ? "true" : "false");
   }
+
   if (params.inStock !== undefined) {
     qs.set("inStock", params.inStock ? "true" : "false");
   }
-  if (params.page) qs.set("page", String(params.page));
-  if (params.limit) qs.set("limit", String(params.limit));
+
+  if (params.page) {
+    qs.set("page", String(params.page));
+  }
+
+  if (params.limit) {
+    qs.set("limit", String(params.limit));
+  }
 
   const path = qs.toString()
     ? `/back-office/inventory/stock?${qs}`
     : "/back-office/inventory/stock";
+
   return requestWithMeta<StockEntry[], BackOfficeStockMeta>(path, {
     cache: "no-store",
   });
@@ -477,13 +586,23 @@ export async function getBackOfficeSales(
   params: GetBackOfficeSalesParams = {},
 ): Promise<{ data: ProductSalesRow[]; meta: BackOfficeSalesMeta }> {
   const qs = new URLSearchParams();
-  if (params.from) qs.set("from", params.from);
-  if (params.to) qs.set("to", params.to);
-  if (params.productId) qs.set("productId", params.productId);
+
+  if (params.from) {
+    qs.set("from", params.from);
+  }
+
+  if (params.to) {
+    qs.set("to", params.to);
+  }
+
+  if (params.productId) {
+    qs.set("productId", params.productId);
+  }
 
   const path = qs.toString()
     ? `/back-office/analytics/sales?${qs}`
     : "/back-office/analytics/sales";
+
   return requestWithMeta<ProductSalesRow[], BackOfficeSalesMeta>(path, {
     cache: "no-store",
   });

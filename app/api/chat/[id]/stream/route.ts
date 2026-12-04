@@ -6,7 +6,11 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/workflows
  */
 
-export const POST = async () =>
-  new Response("Not implemented yet — finish the chat-agent workshop step to enable this route.", {
-    status: 501,
-  });
+export const POST = async () => {
+  return new Response(
+    "Not implemented yet — finish the chat-agent workshop step to enable this route.",
+    {
+      status: 501,
+    },
+  );
+};

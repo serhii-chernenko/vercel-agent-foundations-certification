@@ -34,6 +34,7 @@ export function LoginForm({ hasError }: LoginFormProps) {
 
 function SubmitButton() {
   const { pending } = useFormStatus();
+
   return (
     <Button type="submit" disabled={pending}>
       {pending ? "Signing in…" : "Sign in"}

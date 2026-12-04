@@ -1,8 +1,9 @@
+import type { Product } from "@/lib/types";
+
 import Image from "next/image";
 import Link from "next/link";
 
 import { formatPrice } from "@/lib/format";
-import type { Product } from "@/lib/types";
 
 interface ProductCardProps {
   product: Product;
@@ -11,6 +12,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product, priority = false }: ProductCardProps) {
   const image = product.images[0];
+
   return (
     <Link
       href={`/products/${product.id}`}

@@ -131,7 +131,10 @@ export function AgentChat() {
                   <ChatBubble key={message.id} from={message.role}>
                     {message.parts.map((part, index) => {
                       return part.type === "text" ? (
-                        <MessageResponse key={`${message.id}-${index}`}>
+                        <MessageResponse
+                          key={`${message.id}-${index}`}
+                          className="[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-4"
+                        >
                           {part.text}
                         </MessageResponse>
                       ) : null;

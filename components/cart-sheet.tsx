@@ -1,8 +1,10 @@
 "use client";
 
+import { Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, Trash2 } from "lucide-react";
+
+import { useCart } from "@/components/cart-provider";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,7 +14,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useCart } from "@/components/cart-provider";
 import { formatPrice } from "@/lib/format";
 
 export function CartSheet() {

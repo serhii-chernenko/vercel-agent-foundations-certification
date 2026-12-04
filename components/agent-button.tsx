@@ -1,6 +1,7 @@
 "use client";
 
 import { Bot } from "lucide-react";
+
 import { useSidebar } from "@/components/ui/sidebar";
 
 export function AgentButton() {

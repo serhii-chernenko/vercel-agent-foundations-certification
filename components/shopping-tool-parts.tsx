@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { ShoppingAgentUIMessage } from "@/lib/agent";
 import type { ProductAvailability, ProductDetails, ProductSummary } from "@/lib/tools";
 
-import { CircleAlert, ImageOff } from "lucide-react";
+import { CircleAlert, ImageOff, PackageCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -25,7 +25,13 @@ export type GetProductDetailsPart = Extract<
   { type: "tool-getProductDetails" }
 >;
 
-export type ShoppingToolPart = SearchProductsPart | GetAllCategoriesPart | GetProductDetailsPart;
+export type ReturnOrderPart = Extract<ShoppingMessagePart, { type: "tool-returnOrder" }>;
+
+export type ShoppingToolPart =
+  | SearchProductsPart
+  | GetAllCategoriesPart
+  | GetProductDetailsPart
+  | ReturnOrderPart;
 
 interface ToolErrorProps {
   children: ReactNode;
@@ -65,6 +71,10 @@ interface GetProductDetailsResultProps {
   isWorking: boolean;
 }
 
+interface ReturnOrderResultProps {
+  part: ReturnOrderPart;
+}
+
 interface ShoppingToolResultProps {
   part: ShoppingToolPart;
   detailedProductIds: Set<string>;
@@ -75,7 +85,8 @@ export function isShoppingToolPart(part: ShoppingMessagePart): part is ShoppingT
   return (
     part.type === "tool-searchProducts" ||
     part.type === "tool-getAllCategories" ||
-    part.type === "tool-getProductDetails"
+    part.type === "tool-getProductDetails" ||
+    part.type === "tool-returnOrder"
   );
 }
 
@@ -326,6 +337,36 @@ function GetProductDetailsResult({ part, isWorking }: GetProductDetailsResultPro
   );
 }
 
+function ReturnOrderResult({ part }: ReturnOrderResultProps) {
+  if (part.state === "output-error") {
+    return <ToolError>Sorry, I couldn&apos;t file the return right now.</ToolError>;
+  }
+
+  if (part.state !== "output-available" || part.output.status === "not-found") {
+    return null;
+  }
+
+  const isFiled = part.output.status === "filed";
+
+  return (
+    <article className="mb-2 flex w-80 max-w-full gap-3 rounded-lg border border-border bg-card p-3">
+      <PackageCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-foreground" />
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="text-sm font-medium text-foreground">
+          {isFiled ? "Return filed" : "Return already in progress"}
+        </h3>
+        <p className="text-xs text-muted-foreground">Order #{part.output.orderId}</p>
+        <p className="text-xs break-words text-muted-foreground">Reason: {part.output.reason}</p>
+        <p className="text-xs text-muted-foreground">
+          {isFiled
+            ? "We’ll email you as the return and refund move forward."
+            : "We’re already processing a return for this order."}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 function GetAllCategoriesResult({ part }: GetAllCategoriesResultProps) {
   if (part.state === "output-error") {
     return <ToolError>Sorry, I couldn&apos;t load the categories right now.</ToolError>;
@@ -345,6 +386,10 @@ export function ShoppingToolResult({
 
   if (part.type === "tool-getProductDetails") {
     return <GetProductDetailsResult part={part} isWorking={isWorking} />;
+  }
+
+  if (part.type === "tool-returnOrder") {
+    return <ReturnOrderResult part={part} />;
   }
 
   return <GetAllCategoriesResult part={part} />;

@@ -11,16 +11,13 @@
 import type { Product, StockInfo } from "@/lib/types";
 
 import { tool } from "ai";
-import { FatalError } from "workflow";
+import { start } from "workflow/api";
+import { HookConflictError } from "workflow/errors";
 import { z } from "zod";
 
-import {
-  ApiRequestError,
-  getCategories,
-  getProductById,
-  getProductStock,
-  getProducts,
-} from "@/lib/api";
+import { getCategories, getOrder, getProductById, getProductStock, getProducts } from "@/lib/api";
+import { isNotFoundError, toStepError } from "@/lib/step-errors";
+import { returnOrderFlow } from "@/lib/workflows/return-flow";
 
 const DEFAULT_SEARCH_LIMIT = 6;
 const MAX_SEARCH_LIMIT = 24;
@@ -72,17 +69,6 @@ function toProductDetails(product: Product): ProductDetails {
 
 function toProductAvailability(stock: StockInfo): ProductAvailability {
   return { isInStock: stock.inStock, isLowStock: stock.lowStock, quantity: stock.stock };
-}
-
-function isNotFoundError(error: unknown) {
-  return error instanceof ApiRequestError && error.status === 404;
-}
-
-function toStepError(error: unknown, message: string) {
-  const isClientError =
-    error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
-
-  return isClientError ? new FatalError(message) : new Error(message, { cause: error });
 }
 
 async function listCategories() {
@@ -215,8 +201,70 @@ export const getProductDetails = tool({
   execute: lookUpProductDetails,
 });
 
+async function findOrderId(orderId: string) {
+  "use step";
+
+  try {
+    const order = await getOrder(orderId);
+
+    return order.id;
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return null;
+    }
+
+    throw toStepError(error, "The order lookup is unavailable right now.");
+  }
+}
+
+interface ReturnOrderInput {
+  orderId: string;
+  reason: string;
+}
+
+async function startReturn({ orderId: requestedOrderId, reason }: ReturnOrderInput) {
+  const orderId = await findOrderId(requestedOrderId);
+
+  if (!orderId) {
+    return { status: "not-found" as const, orderId: requestedOrderId };
+  }
+
+  try {
+    await start(returnOrderFlow, [orderId, reason], { hook: { token: `return:${orderId}` } });
+
+    return { status: "filed" as const, orderId, reason };
+  } catch (error) {
+    if (HookConflictError.is(error)) {
+      return { status: "in-progress" as const, orderId, reason };
+    }
+
+    throw new Error("The return could not be filed right now.", { cause: error });
+  }
+}
+
+export const returnOrder = tool({
+  description:
+    "File a return for a customer's order. It looks up the order, then starts the return in the background: the customer is notified, the refund is pre-authorized and the return is filed. Call it only when you have both the order id and the reason from the customer.",
+  inputSchema: z.object({
+    orderId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50)
+      .describe("The order id exactly as the customer gave it, for example 1001."),
+    reason: z
+      .string()
+      .trim()
+      .min(3)
+      .max(500)
+      .describe("Why the customer returns the order, in their own words."),
+  }),
+  execute: startReturn,
+});
+
 export const shoppingTools = {
   getAllCategories,
   searchProducts,
   getProductDetails,
+  returnOrder,
 };

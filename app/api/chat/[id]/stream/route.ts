@@ -10,6 +10,9 @@ import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import { createUIMessageStreamResponse } from "ai";
 import { getRun } from "workflow/api";
 
+import { shoppingChatFlow } from "@/lib/workflows/chat-flow";
+import { isRunOfWorkflow } from "@/lib/workflows/runs";
+
 interface StreamRouteContext {
   params: Promise<{ id: string }>;
 }
@@ -20,6 +23,10 @@ export async function GET(request: Request, { params }: StreamRouteContext) {
 
   if (!Number.isSafeInteger(uiStartIndex) || uiStartIndex < 0) {
     return Response.json({ error: "startIndex must be a non-negative integer" }, { status: 400 });
+  }
+
+  if (!(await isRunOfWorkflow(id, shoppingChatFlow))) {
+    return new Response(null, { status: 404 });
   }
 
   const readable = getRun(id)

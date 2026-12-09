@@ -15,9 +15,9 @@ import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import type { AdminAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AdminAgentSteps, isAdminToolPart } from "@/components/admin-agent-steps";
 import {
@@ -45,8 +45,50 @@ const SUGGESTIONS = [
   "Summarize this week's revenue",
 ];
 
-const adminChatTransport = new DefaultChatTransport<AdminAgentUIMessage>({
+const MESSAGES_STORAGE_KEY = "admin-chat-messages";
+const RUN_ID_STORAGE_KEY = "admin-chat-run-id";
+
+function readStoredMessages(): AdminAgentUIMessage[] {
+  try {
+    const storedMessages = JSON.parse(sessionStorage.getItem(MESSAGES_STORAGE_KEY) ?? "[]");
+
+    return Array.isArray(storedMessages) ? storedMessages : [];
+  } catch {
+    return [];
+  }
+}
+
+function cancelActiveRun() {
+  const runId = sessionStorage.getItem(RUN_ID_STORAGE_KEY);
+
+  if (!runId) {
+    return;
+  }
+
+  sessionStorage.removeItem(RUN_ID_STORAGE_KEY);
+  void fetch(`/api/admin/chat/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+}
+
+const adminChatTransport = new WorkflowChatTransport<AdminAgentUIMessage>({
   api: "/api/admin/chat",
+  onChatSendMessage: (response) => {
+    const runId = response.headers.get("x-workflow-run-id");
+
+    if (runId) {
+      sessionStorage.setItem(RUN_ID_STORAGE_KEY, runId);
+    }
+  },
+  onChatEnd: () => {
+    sessionStorage.removeItem(RUN_ID_STORAGE_KEY);
+  },
+  prepareReconnectToStreamRequest: ({ api, ...request }) => {
+    const runId = sessionStorage.getItem(RUN_ID_STORAGE_KEY);
+
+    return {
+      ...request,
+      api: runId ? `/api/admin/chat/${encodeURIComponent(runId)}/stream` : api,
+    };
+  },
 });
 
 const PENDING_REPLY: AdminAgentUIMessage = { id: "pending-reply", role: "assistant", parts: [] };
@@ -101,9 +143,44 @@ function AdminMessage({ message, isWorking }: AdminMessageProps) {
 
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status, stop, error, regenerate } = useChat<AdminAgentUIMessage>({
-    transport: adminChatTransport,
-  });
+  const [isRestored, setIsRestored] = useState(false);
+  const { messages, setMessages, sendMessage, resumeStream, status, stop, error, regenerate } =
+    useChat<AdminAgentUIMessage>({
+      transport: adminChatTransport,
+      onError: () => {
+        sessionStorage.removeItem(RUN_ID_STORAGE_KEY);
+      },
+    });
+
+  useEffect(() => {
+    const storedMessages = readStoredMessages();
+    const hasActiveRun = sessionStorage.getItem(RUN_ID_STORAGE_KEY) !== null;
+
+    if (hasActiveRun) {
+      const lastStoredMessage = storedMessages.at(-1);
+
+      setMessages(
+        lastStoredMessage?.role === "assistant" ? storedMessages.slice(0, -1) : storedMessages,
+      );
+      resumeStream();
+    } else {
+      setMessages(storedMessages);
+    }
+
+    setIsRestored(true);
+  }, [setMessages, resumeStream]);
+
+  useEffect(() => {
+    if (!isRestored || status === "streaming") {
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      sessionStorage.removeItem(MESSAGES_STORAGE_KEY);
+    }
+  }, [isRestored, messages, status]);
 
   const isBusy = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
@@ -116,6 +193,16 @@ export function AdminAgentChat() {
 
     sendMessage({ text });
     setInput("");
+  };
+
+  const handleStop = () => {
+    stop();
+    cancelActiveRun();
+  };
+
+  const handleRegenerate = () => {
+    cancelActiveRun();
+    regenerate();
   };
 
   const handleSubmit = (message: PromptInputMessage) => {
@@ -148,13 +235,7 @@ export function AdminAgentChat() {
           {error && !isBusy && (
             <div role="alert" className="flex flex-col items-start gap-3 text-sm">
               <p>Sorry, something went wrong while answering. Please try again.</p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  regenerate();
-                }}
-              >
+              <Button variant="outline" size="sm" onClick={handleRegenerate}>
                 <RotateCcw />
                 Try again
               </Button>
@@ -165,7 +246,7 @@ export function AdminAgentChat() {
       </Conversation>
 
       <div className="flex flex-col gap-3 border-t p-3">
-        {messages.length === 0 && (
+        {isRestored && messages.length === 0 && (
           <Suggestions>
             {SUGGESTIONS.map((suggestion) => {
               return <Suggestion key={suggestion} suggestion={suggestion} onClick={send} />;
@@ -184,7 +265,11 @@ export function AdminAgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status={status} onStop={stop} disabled={!isBusy && !input.trim()} />
+            <PromptInputSubmit
+              status={status}
+              onStop={handleStop}
+              disabled={!isBusy && !input.trim()}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>

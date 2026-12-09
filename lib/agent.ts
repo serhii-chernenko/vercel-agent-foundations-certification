@@ -9,9 +9,10 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/chat-agent
  */
 
-import type { InferAgentUIMessage } from "ai";
+import type { InferWorkflowAgentUIMessage } from "@ai-sdk/workflow";
 
-import { ToolLoopAgent } from "ai";
+import { WorkflowAgent } from "@ai-sdk/workflow";
+import { isStepCount } from "ai";
 
 import { shoppingTools } from "@/lib/tools";
 
@@ -43,10 +44,14 @@ const REPLY_AFTER_LOOKUP_INSTRUCTIONS = `${SHOPPING_INSTRUCTIONS}
 
 The product cards from your lookups are already rendered above your reply, so the customer can already see every product, its name, its price and, for product details, its stock and description. Do not list or repeat that information, and never retell a product description. Answer the customer's question directly in 1–2 short sentences.`;
 
-export const shoppingAgent = new ToolLoopAgent({
+const MAX_AGENT_STEPS = 8;
+
+export const shoppingAgent = new WorkflowAgent({
   model: SHOPPING_AGENT_MODEL,
   instructions: SHOPPING_INSTRUCTIONS,
   tools: shoppingTools,
+  stopWhen: isStepCount(MAX_AGENT_STEPS),
+  includeMessagesInToolExecution: false,
   prepareStep: ({ steps }) => {
     const previousStep = steps.at(-1);
     const hasRenderedProducts = previousStep?.toolResults.some((result) => {
@@ -57,8 +62,8 @@ export const shoppingAgent = new ToolLoopAgent({
       return { model: SHOPPING_REPLY_MODEL, instructions: REPLY_AFTER_LOOKUP_INSTRUCTIONS };
     }
 
-    return {};
+    return { instructions: SHOPPING_INSTRUCTIONS };
   },
 });
 
-export type ShoppingAgentUIMessage = InferAgentUIMessage<typeof shoppingAgent>;
+export type ShoppingAgentUIMessage = InferWorkflowAgentUIMessage<typeof shoppingAgent>;

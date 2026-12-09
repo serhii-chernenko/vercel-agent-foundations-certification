@@ -11,6 +11,7 @@
 import type { Product, StockInfo } from "@/lib/types";
 
 import { tool } from "ai";
+import { FatalError } from "workflow";
 import { z } from "zod";
 
 import {
@@ -77,20 +78,53 @@ function isNotFoundError(error: unknown) {
   return error instanceof ApiRequestError && error.status === 404;
 }
 
+function toStepError(error: unknown, message: string) {
+  const isClientError =
+    error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
+
+  return isClientError ? new FatalError(message) : new Error(message, { cause: error });
+}
+
+async function listCategories() {
+  "use step";
+
+  try {
+    const categories = await getCategories();
+
+    return { categories };
+  } catch (error) {
+    throw toStepError(error, "The store categories are unavailable right now.");
+  }
+}
+
 export const getAllCategories = tool({
   description:
     "List every product category in the store with its slug, name and product count. Call it before filtering a search by category.",
   inputSchema: z.object({}),
-  execute: async () => {
-    try {
-      const categories = await getCategories();
-
-      return { categories };
-    } catch {
-      throw new Error("The store categories are unavailable right now.");
-    }
-  },
+  execute: listCategories,
 });
+
+interface ProductSearchInput {
+  query?: string;
+  category?: string;
+  limit?: number;
+}
+
+async function findProducts({ query, category, limit = DEFAULT_SEARCH_LIMIT }: ProductSearchInput) {
+  "use step";
+
+  try {
+    const products = await getProducts({
+      search: query || undefined,
+      category: category || undefined,
+      limit,
+    });
+
+    return { products: products.map(toProductSummary) };
+  } catch (error) {
+    throw toStepError(error, "The product search is unavailable right now.");
+  }
+}
 
 export const searchProducts = tool({
   description:
@@ -116,19 +150,7 @@ export const searchProducts = tool({
       .optional()
       .describe(`How many products to return. Defaults to ${DEFAULT_SEARCH_LIMIT}.`),
   }),
-  execute: async ({ query, category, limit = DEFAULT_SEARCH_LIMIT }) => {
-    try {
-      const products = await getProducts({
-        search: query || undefined,
-        category: category || undefined,
-        limit,
-      });
-
-      return { products: products.map(toProductSummary) };
-    } catch {
-      throw new Error("The product search is unavailable right now.");
-    }
-  },
+  execute: findProducts,
 });
 
 async function findProduct(reference: string) {
@@ -153,6 +175,30 @@ async function findAvailability(productId: string) {
   }
 }
 
+interface ProductDetailsInput {
+  product: string;
+}
+
+async function lookUpProductDetails({ product: reference }: ProductDetailsInput) {
+  "use step";
+
+  try {
+    const product = await findProduct(reference);
+
+    if (!product) {
+      return { status: "not-found" as const };
+    }
+
+    return {
+      status: "found" as const,
+      product: toProductDetails(product),
+      availability: await findAvailability(product.id),
+    };
+  } catch (error) {
+    throw toStepError(error, "The product details are unavailable right now.");
+  }
+}
+
 export const getProductDetails = tool({
   description:
     "Get the full details of one product: description, price, images, tags and current stock. Use it when the customer asks about a specific product. No search is needed first.",
@@ -166,23 +212,7 @@ export const getProductDetails = tool({
         "The product id or slug from earlier results, or the product name the customer used.",
       ),
   }),
-  execute: async ({ product: reference }) => {
-    try {
-      const product = await findProduct(reference);
-
-      if (!product) {
-        return { status: "not-found" as const };
-      }
-
-      return {
-        status: "found" as const,
-        product: toProductDetails(product),
-        availability: await findAvailability(product.id),
-      };
-    } catch {
-      throw new Error("The product details are unavailable right now.");
-    }
-  },
+  execute: lookUpProductDetails,
 });
 
 export const shoppingTools = {

@@ -18,9 +18,9 @@ import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import type { ShoppingAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
-import { Bot, RefreshCcw, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
+import { Bot, MessageSquarePlus, RefreshCcw, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Conversation,
@@ -32,6 +32,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import {
   PromptInput,
   PromptInputBody,
+  PromptInputButton,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
@@ -161,14 +162,91 @@ function hasVisibleContent(message: ShoppingAgentUIMessage | undefined) {
   );
 }
 
+const MESSAGES_STORAGE_KEY = "shopping-chat-messages";
+const RUN_ID_STORAGE_KEY = "shopping-chat-run-id";
+
+function readStoredMessages(): ShoppingAgentUIMessage[] {
+  try {
+    const storedMessages = JSON.parse(localStorage.getItem(MESSAGES_STORAGE_KEY) ?? "[]");
+
+    return Array.isArray(storedMessages) ? storedMessages : [];
+  } catch {
+    return [];
+  }
+}
+
+function cancelActiveRun() {
+  const runId = localStorage.getItem(RUN_ID_STORAGE_KEY);
+
+  if (!runId) {
+    return;
+  }
+
+  localStorage.removeItem(RUN_ID_STORAGE_KEY);
+  void fetch(`/api/chat/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+}
+
+const chatTransport = new WorkflowChatTransport<ShoppingAgentUIMessage>({
+  api: "/api/chat",
+  onChatSendMessage: (response) => {
+    const runId = response.headers.get("x-workflow-run-id");
+
+    if (runId) {
+      localStorage.setItem(RUN_ID_STORAGE_KEY, runId);
+    }
+  },
+  onChatEnd: () => {
+    localStorage.removeItem(RUN_ID_STORAGE_KEY);
+  },
+  prepareReconnectToStreamRequest: ({ api, ...request }) => {
+    const runId = localStorage.getItem(RUN_ID_STORAGE_KEY);
+
+    return { ...request, api: runId ? `/api/chat/${encodeURIComponent(runId)}/stream` : api };
+  },
+});
+
 export function AgentChat() {
   const [input, setInput] = useState("");
   const [isStopped, setIsStopped] = useState(false);
+  const [isRestored, setIsRestored] = useState(false);
   const conversationRef = useRef<StickToBottomContext>(null);
-  const { messages, sendMessage, status, stop, error, regenerate } =
+  const { messages, setMessages, sendMessage, resumeStream, status, stop, error, regenerate } =
     useChat<ShoppingAgentUIMessage>({
-      transport: new DefaultChatTransport({ api: "/api/chat" }),
+      transport: chatTransport,
+      onError: () => {
+        localStorage.removeItem(RUN_ID_STORAGE_KEY);
+      },
     });
+
+  useEffect(() => {
+    const storedMessages = readStoredMessages();
+    const hasActiveRun = localStorage.getItem(RUN_ID_STORAGE_KEY) !== null;
+
+    if (hasActiveRun) {
+      const lastStoredMessage = storedMessages.at(-1);
+
+      setMessages(
+        lastStoredMessage?.role === "assistant" ? storedMessages.slice(0, -1) : storedMessages,
+      );
+      resumeStream();
+    } else {
+      setMessages(storedMessages);
+    }
+
+    setIsRestored(true);
+  }, [setMessages, resumeStream]);
+
+  useEffect(() => {
+    if (!isRestored || status === "streaming") {
+      return;
+    }
+
+    try {
+      localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      localStorage.removeItem(MESSAGES_STORAGE_KEY);
+    }
+  }, [isRestored, messages, status]);
 
   const lastMessage = messages.at(-1);
   const isBusy = status === "submitted" || status === "streaming";
@@ -177,12 +255,22 @@ export function AgentChat() {
 
   const handleStop = () => {
     stop();
+    cancelActiveRun();
     setIsStopped(true);
   };
 
   const handleRegenerate = () => {
+    cancelActiveRun();
     setIsStopped(false);
     regenerate();
+  };
+
+  const handleNewChat = () => {
+    stop();
+    cancelActiveRun();
+    setMessages([]);
+    setIsStopped(false);
+    setInput("");
   };
 
   const handleSubmit = (message: PromptInputMessage) => {
@@ -262,7 +350,14 @@ export function AgentChat() {
             />
           </PromptInputBody>
           <PromptInputFooter>
-            <PromptInputTools />
+            <PromptInputTools>
+              {messages.length > 0 && (
+                <PromptInputButton onClick={handleNewChat}>
+                  <MessageSquarePlus className="size-4" />
+                  New chat
+                </PromptInputButton>
+              )}
+            </PromptInputTools>
             {canRegenerate ? (
               <PromptInputSubmit type="button" aria-label="Regenerate" onClick={handleRegenerate}>
                 <RefreshCcw className="size-4" />

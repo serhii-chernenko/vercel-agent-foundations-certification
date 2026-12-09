@@ -8,12 +8,18 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/tools
  */
 
-import type { Product } from "@/lib/types";
+import type { Product, StockInfo } from "@/lib/types";
 
 import { tool } from "ai";
 import { z } from "zod";
 
-import { getCategories, getProducts } from "@/lib/api";
+import {
+  ApiRequestError,
+  getCategories,
+  getProductById,
+  getProductStock,
+  getProducts,
+} from "@/lib/api";
 
 const DEFAULT_SEARCH_LIMIT = 6;
 const MAX_SEARCH_LIMIT = 24;
@@ -27,6 +33,18 @@ export interface ProductSummary {
   image: string | null;
 }
 
+export interface ProductDetails extends Omit<ProductSummary, "image"> {
+  description: string;
+  images: string[];
+  tags: string[];
+}
+
+export interface ProductAvailability {
+  isInStock: boolean;
+  isLowStock: boolean;
+  quantity: number;
+}
+
 function toProductSummary(product: Product): ProductSummary {
   return {
     id: product.id,
@@ -36,6 +54,27 @@ function toProductSummary(product: Product): ProductSummary {
     category: product.category,
     image: product.images[0] ?? null,
   };
+}
+
+function toProductDetails(product: Product): ProductDetails {
+  return {
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    currency: product.currency,
+    category: product.category,
+    description: product.description,
+    images: product.images.slice(0, 4),
+    tags: product.tags,
+  };
+}
+
+function toProductAvailability(stock: StockInfo): ProductAvailability {
+  return { isInStock: stock.inStock, isLowStock: stock.lowStock, quantity: stock.stock };
+}
+
+function isNotFoundError(error: unknown) {
+  return error instanceof ApiRequestError && error.status === 404;
 }
 
 export const getAllCategories = tool({
@@ -92,7 +131,62 @@ export const searchProducts = tool({
   },
 });
 
+async function findProduct(reference: string) {
+  try {
+    return await getProductById(reference);
+  } catch (error) {
+    if (!isNotFoundError(error)) {
+      throw error;
+    }
+  }
+
+  const [match] = await getProducts({ search: reference, limit: 1 });
+
+  return match ?? null;
+}
+
+async function findAvailability(productId: string) {
+  try {
+    return toProductAvailability(await getProductStock(productId));
+  } catch {
+    return null;
+  }
+}
+
+export const getProductDetails = tool({
+  description:
+    "Get the full details of one product: description, price, images, tags and current stock. Use it when the customer asks about a specific product. No search is needed first.",
+  inputSchema: z.object({
+    product: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe(
+        "The product id or slug from earlier results, or the product name the customer used.",
+      ),
+  }),
+  execute: async ({ product: reference }) => {
+    try {
+      const product = await findProduct(reference);
+
+      if (!product) {
+        return { status: "not-found" as const };
+      }
+
+      return {
+        status: "found" as const,
+        product: toProductDetails(product),
+        availability: await findAvailability(product.id),
+      };
+    } catch {
+      throw new Error("The product details are unavailable right now.");
+    }
+  },
+});
+
 export const shoppingTools = {
   getAllCategories,
   searchProducts,
+  getProductDetails,
 };

@@ -3,12 +3,14 @@
 import type { ReactNode } from "react";
 
 import type { ShoppingAgentUIMessage } from "@/lib/agent";
-import type { ProductSummary } from "@/lib/tools";
+import type { ProductAvailability, ProductDetails, ProductSummary } from "@/lib/tools";
 
 import { CircleAlert, ImageOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +20,12 @@ export type SearchProductsPart = Extract<ShoppingMessagePart, { type: "tool-sear
 
 type GetAllCategoriesPart = Extract<ShoppingMessagePart, { type: "tool-getAllCategories" }>;
 
-export type ShoppingToolPart = SearchProductsPart | GetAllCategoriesPart;
+export type GetProductDetailsPart = Extract<
+  ShoppingMessagePart,
+  { type: "tool-getProductDetails" }
+>;
+
+export type ShoppingToolPart = SearchProductsPart | GetAllCategoriesPart | GetProductDetailsPart;
 
 interface ToolErrorProps {
   children: ReactNode;
@@ -31,18 +38,45 @@ interface ChatProductCardProps {
 
 interface SearchProductsResultProps {
   part: SearchProductsPart;
+  detailedProductIds: Set<string>;
 }
 
 interface GetAllCategoriesResultProps {
   part: GetAllCategoriesPart;
 }
 
+interface ProductImageProps {
+  src: string | undefined;
+  alt: string;
+  sizes: string;
+}
+
+interface AvailabilityBadgeProps {
+  availability: ProductAvailability | null;
+}
+
+interface ProductDetailsCardProps {
+  product: ProductDetails;
+  availability: ProductAvailability | null;
+}
+
+interface GetProductDetailsResultProps {
+  part: GetProductDetailsPart;
+  isWorking: boolean;
+}
+
 interface ShoppingToolResultProps {
   part: ShoppingToolPart;
+  detailedProductIds: Set<string>;
+  isWorking: boolean;
 }
 
 export function isShoppingToolPart(part: ShoppingMessagePart): part is ShoppingToolPart {
-  return part.type === "tool-searchProducts" || part.type === "tool-getAllCategories";
+  return (
+    part.type === "tool-searchProducts" ||
+    part.type === "tool-getAllCategories" ||
+    part.type === "tool-getProductDetails"
+  );
 }
 
 function ToolError({ children }: ToolErrorProps) {
@@ -93,7 +127,23 @@ function ChatProductCard({ product, isWide }: ChatProductCardProps) {
   );
 }
 
-function SearchProductsResult({ part }: SearchProductsResultProps) {
+export function getDetailedProductIds(parts: ShoppingToolPart[]) {
+  const productIds = parts.flatMap((part) => {
+    if (
+      part.type !== "tool-getProductDetails" ||
+      part.state !== "output-available" ||
+      part.output.status !== "found"
+    ) {
+      return [];
+    }
+
+    return [part.output.product.id];
+  });
+
+  return new Set(productIds);
+}
+
+function SearchProductsResult({ part, detailedProductIds }: SearchProductsResultProps) {
   if (part.state === "output-error") {
     return <ToolError>Sorry, I couldn&apos;t search the catalog right now.</ToolError>;
   }
@@ -102,7 +152,9 @@ function SearchProductsResult({ part }: SearchProductsResultProps) {
     return null;
   }
 
-  const { products } = part.output;
+  const products = part.output.products.filter((product) => {
+    return !detailedProductIds.has(product.id);
+  });
 
   if (products.length === 0) {
     return null;
@@ -123,6 +175,157 @@ function SearchProductsResult({ part }: SearchProductsResultProps) {
   );
 }
 
+function ProductImage({ src, alt, sizes }: ProductImageProps) {
+  if (!src) {
+    return (
+      <div className="flex size-full items-center justify-center text-muted-foreground">
+        <ImageOff aria-hidden className="size-5" />
+      </div>
+    );
+  }
+
+  return <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" />;
+}
+
+function AvailabilityBadge({ availability }: AvailabilityBadgeProps) {
+  if (!availability) {
+    return null;
+  }
+
+  const label = !availability.isInStock
+    ? "Out of stock"
+    : availability.isLowStock
+      ? `Only ${availability.quantity} left in stock`
+      : "In stock";
+
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center rounded-full bg-secondary px-2 py-0.5 text-xs",
+        availability.isInStock ? "text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function ProductDetailsCard({ product, availability }: ProductDetailsCardProps) {
+  const [selectedImage, setSelectedImage] = useState(0);
+  const hasGallery = product.images.length > 1;
+
+  return (
+    <article
+      aria-label={product.name}
+      className="mb-2 flex w-80 max-w-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+    >
+      <div className="relative aspect-square bg-secondary">
+        <ProductImage src={product.images[selectedImage]} alt={product.name} sizes="20rem" />
+      </div>
+      {hasGallery && (
+        <div className="flex gap-2 px-3 pt-3">
+          {product.images.map((image, index) => {
+            return (
+              <button
+                key={image}
+                type="button"
+                aria-label={`Show image ${index + 1} of ${product.images.length}`}
+                aria-pressed={index === selectedImage}
+                onClick={() => {
+                  setSelectedImage(index);
+                }}
+                className={cn(
+                  "relative size-12 overflow-hidden rounded-md border bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  index === selectedImage ? "border-foreground" : "border-border",
+                )}
+              >
+                <ProductImage src={image} alt="" sizes="3rem" />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex flex-col gap-2 p-3">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-sm font-medium text-foreground">{product.name}</h3>
+          <p className="text-sm text-muted-foreground">
+            {formatPrice(product.price, product.currency)}
+          </p>
+        </div>
+        <AvailabilityBadge availability={availability} />
+        <p className="text-xs text-muted-foreground">{product.description}</p>
+        {product.tags.length > 0 && (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1">
+            {product.tags.map((tag) => {
+              return (
+                <li
+                  key={tag}
+                  className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+                >
+                  {tag}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Link
+          href={`/products/${product.id}`}
+          className="mt-1 inline-flex h-8 items-center justify-center rounded-md bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          View product
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function ProductDetailsSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="mb-2 flex w-80 max-w-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+    >
+      <Skeleton className="aspect-square rounded-none" />
+      <div className="flex flex-col gap-2 p-3">
+        <div className="flex flex-col gap-1.5 py-0.5">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+        <Skeleton className="h-5 w-16 rounded-full" />
+        <div className="flex flex-col gap-1.5 py-0.5">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-2/3" />
+        </div>
+        <div className="flex gap-1">
+          <Skeleton className="h-5 w-12 rounded-full" />
+          <Skeleton className="h-5 w-14 rounded-full" />
+          <Skeleton className="h-5 w-12 rounded-full" />
+        </div>
+        <Skeleton className="mt-1 h-8 w-full" />
+      </div>
+    </div>
+  );
+}
+
+function GetProductDetailsResult({ part, isWorking }: GetProductDetailsResultProps) {
+  if (part.state === "output-error") {
+    return <ToolError>Sorry, I couldn&apos;t load the product details right now.</ToolError>;
+  }
+
+  if (part.state !== "output-available") {
+    return isWorking && part.state !== "output-denied" ? <ProductDetailsSkeleton /> : null;
+  }
+
+  if (part.output.status === "not-found") {
+    return null;
+  }
+
+  return (
+    <ProductDetailsCard product={part.output.product} availability={part.output.availability} />
+  );
+}
+
 function GetAllCategoriesResult({ part }: GetAllCategoriesResultProps) {
   if (part.state === "output-error") {
     return <ToolError>Sorry, I couldn&apos;t load the categories right now.</ToolError>;
@@ -131,9 +334,17 @@ function GetAllCategoriesResult({ part }: GetAllCategoriesResultProps) {
   return null;
 }
 
-export function ShoppingToolResult({ part }: ShoppingToolResultProps) {
+export function ShoppingToolResult({
+  part,
+  detailedProductIds,
+  isWorking,
+}: ShoppingToolResultProps) {
   if (part.type === "tool-searchProducts") {
-    return <SearchProductsResult part={part} />;
+    return <SearchProductsResult part={part} detailedProductIds={detailedProductIds} />;
+  }
+
+  if (part.type === "tool-getProductDetails") {
+    return <GetProductDetailsResult part={part} isWorking={isWorking} />;
   }
 
   return <GetAllCategoriesResult part={part} />;

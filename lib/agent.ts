@@ -10,10 +10,9 @@
  */
 
 import type { InferWorkflowAgentUIMessage } from "@ai-sdk/workflow";
-import type { InferAgentUIMessage } from "ai";
 
 import { WorkflowAgent } from "@ai-sdk/workflow";
-import { isStepCount, ToolLoopAgent } from "ai";
+import { isStepCount } from "ai";
 
 import { adminTools } from "@/lib/admin-tools";
 import { shoppingTools } from "@/lib/tools";
@@ -50,6 +49,7 @@ const REPLY_AFTER_LOOKUP_INSTRUCTIONS = `${SHOPPING_INSTRUCTIONS}
 The product cards from your lookups are already rendered above your reply, so the customer can already see every product, its name, its price and, for product details, its stock and description. Do not list or repeat that information, and never retell a product description. Answer the customer's question directly in 1–2 short sentences.`;
 
 const MAX_AGENT_STEPS = 8;
+const MAX_ADMIN_AGENT_STEPS = 12;
 
 export const shoppingAgent = new WorkflowAgent({
   model: SHOPPING_AGENT_MODEL,
@@ -73,13 +73,14 @@ export const shoppingAgent = new WorkflowAgent({
 
 export type ShoppingAgentUIMessage = InferWorkflowAgentUIMessage<typeof shoppingAgent>;
 
-export const adminAgent = new ToolLoopAgent({
+export const adminAgent = new WorkflowAgent({
   model: "openai/gpt-5-mini",
   tools: adminTools,
-  prepareCall: ({ options: _options, ...settings }) => {
+  stopWhen: isStepCount(MAX_ADMIN_AGENT_STEPS),
+  includeMessagesInToolExecution: false,
+  prepareCall: ({ instructions }) => {
     return {
-      ...settings,
-      instructions: `${settings.instructions}\n\nToday is ${new Date().toISOString().slice(0, 10)} (UTC).`,
+      instructions: `${instructions}\n\nToday is ${new Date().toISOString().slice(0, 10)} (UTC).`,
     };
   },
   instructions: `You are the back-office assistant of Ship It Shop, an online store for developer swag. Store staff use you to understand support tickets, returns, inventory and sales.
@@ -98,4 +99,4 @@ Rules:
 - Only offer follow-ups you can do with your tools. Never offer exports, changes or other actions you cannot take.`,
 });
 
-export type AdminAgentUIMessage = InferAgentUIMessage<typeof adminAgent>;
+export type AdminAgentUIMessage = InferWorkflowAgentUIMessage<typeof adminAgent>;

@@ -1,6 +1,13 @@
+import type {
+  GetBackOfficeReturnsParams,
+  GetBackOfficeSalesParams,
+  GetBackOfficeStockParams,
+  GetBackOfficeSupportTicketsParams,
+} from "@/lib/api";
 import type { Return, SupportTicket } from "@/lib/types";
 
 import { tool } from "ai";
+import { FatalError } from "workflow";
 import { z } from "zod";
 
 import {
@@ -9,7 +16,7 @@ import {
   getBackOfficeStock,
   getBackOfficeSupportTickets,
 } from "@/lib/api";
-import { isNotFoundError } from "@/lib/step-errors";
+import { isNotFoundError, toStepError } from "@/lib/step-errors";
 import { getAllCategories, searchProducts } from "@/lib/tools";
 
 const dateSchema = z.union([z.string().date(), z.string().datetime({ offset: true })]);
@@ -64,6 +71,58 @@ function toReturnSummary(storeReturn: Return) {
   };
 }
 
+async function listSupportTickets(input: GetBackOfficeSupportTicketsParams) {
+  "use step";
+
+  try {
+    const { data, meta } = await getBackOfficeSupportTickets(input);
+
+    return { tickets: data.map(toTicketSummary), meta };
+  } catch (error) {
+    throw toStepError(error, "The support tickets are unavailable right now.");
+  }
+}
+
+async function listReturns(input: GetBackOfficeReturnsParams) {
+  "use step";
+
+  try {
+    const { data, meta } = await getBackOfficeReturns(input);
+
+    return { returns: data.map(toReturnSummary), meta };
+  } catch (error) {
+    throw toStepError(error, "The returns history is unavailable right now.");
+  }
+}
+
+async function listStock(input: GetBackOfficeStockParams) {
+  "use step";
+
+  try {
+    const { data, meta } = await getBackOfficeStock(input);
+
+    return { stock: data, pagination: meta.pagination };
+  } catch (error) {
+    throw toStepError(error, "The inventory is unavailable right now.");
+  }
+}
+
+async function summarizeSales(input: GetBackOfficeSalesParams) {
+  "use step";
+
+  try {
+    const { data, meta } = await getBackOfficeSales(input);
+
+    return { sales: data, meta };
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      throw new FatalError("No product exists with that id. Search the catalog for the right id.");
+    }
+
+    throw toStepError(error, "The sales analytics are unavailable right now.");
+  }
+}
+
 export const getSupportTickets = tool({
   description:
     "List customer support tickets from the back office, newest first, with filters for date range, status, priority, category and assignee.",
@@ -94,15 +153,7 @@ export const getSupportTickets = tool({
       limit: z.number().int().min(1).max(500).optional().describe("1–500, defaults to 25."),
     })
     .refine(isOrderedRange, orderedRangeError),
-  execute: async (input) => {
-    try {
-      const { data, meta } = await getBackOfficeSupportTickets(input);
-
-      return { tickets: data.map(toTicketSummary), meta };
-    } catch {
-      throw new Error("The support tickets are unavailable right now.");
-    }
-  },
+  execute: listSupportTickets,
 });
 
 export const getReturnsHistory = tool({
@@ -116,15 +167,7 @@ export const getReturnsHistory = tool({
       limit: z.number().int().min(1).max(500).optional().describe("1–500, defaults to 25."),
     })
     .refine(isOrderedRange, orderedRangeError),
-  execute: async (input) => {
-    try {
-      const { data, meta } = await getBackOfficeReturns(input);
-
-      return { returns: data.map(toReturnSummary), meta };
-    } catch {
-      throw new Error("The returns history is unavailable right now.");
-    }
-  },
+  execute: listReturns,
 });
 
 export const getInventoryStock = tool({
@@ -150,15 +193,7 @@ export const getInventoryStock = tool({
     page: z.number().int().min(1).optional().describe("1-based page, defaults to 1."),
     limit: z.number().int().min(1).max(200).optional().describe("1–200 per page, defaults to 50."),
   }),
-  execute: async (input) => {
-    try {
-      const { data, meta } = await getBackOfficeStock(input);
-
-      return { stock: data, pagination: meta.pagination };
-    } catch {
-      throw new Error("The inventory is unavailable right now.");
-    }
-  },
+  execute: listStock,
 });
 
 export const getSalesAnalytics = tool({
@@ -176,19 +211,7 @@ export const getSalesAnalytics = tool({
         .describe("A product id from a catalog search, to get the sales of that product only."),
     })
     .refine(isOrderedRange, orderedRangeError),
-  execute: async (input) => {
-    try {
-      const { data, meta } = await getBackOfficeSales(input);
-
-      return { sales: data, meta };
-    } catch (error) {
-      if (isNotFoundError(error)) {
-        throw new Error("No product exists with that id. Search the catalog for the right id.");
-      }
-
-      throw new Error("The sales analytics are unavailable right now.");
-    }
-  },
+  execute: summarizeSales,
 });
 
 export const adminTools = {

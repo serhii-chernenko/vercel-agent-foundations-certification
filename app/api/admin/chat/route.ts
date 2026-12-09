@@ -9,23 +9,37 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/admin-chat-agent
  */
 
-import { createAgentUIStreamResponse } from "ai";
-import { cookies } from "next/headers";
+import type { AdminAgentUIMessage } from "@/lib/agent";
 
-import { ADMIN_COOKIE_NAME, ADMIN_PASSWORD } from "@/lib/admin-auth";
-import { adminAgent } from "@/lib/agent";
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
+import { createUIMessageStreamResponse, safeValidateUIMessages } from "ai";
+import { start } from "workflow/api";
+
+import { isAdminSession } from "@/lib/admin-session";
+import { adminTools } from "@/lib/admin-tools";
+import { adminChatFlow } from "@/lib/workflows/admin-chat-flow";
 
 export async function POST(request: Request) {
-  const cookieStore = await cookies();
-
-  if (cookieStore.get(ADMIN_COOKIE_NAME)?.value !== ADMIN_PASSWORD) {
+  if (!(await isAdminSession())) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { messages } = await request.json();
+  const body = await request.json().catch(() => {
+    return null;
+  });
+  const validation = await safeValidateUIMessages<AdminAgentUIMessage>({
+    messages: body?.messages,
+    tools: adminTools,
+  });
 
-  return createAgentUIStreamResponse({
-    agent: adminAgent,
-    uiMessages: messages,
+  if (!validation.success) {
+    return Response.json({ error: "Invalid chat messages." }, { status: 400 });
+  }
+
+  const run = await start(adminChatFlow, [validation.data]);
+
+  return createUIMessageStreamResponse({
+    stream: run.readable.pipeThrough(createModelCallToUIChunkTransform()),
+    headers: { "x-workflow-run-id": run.runId },
   });
 }

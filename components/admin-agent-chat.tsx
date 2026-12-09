@@ -12,14 +12,20 @@
  */
 
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
+import type { AdminAgentUIMessage } from "@/lib/agent";
 
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
+import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 
 import {
   Conversation,
   ConversationContent,
+  ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputBody,
@@ -28,7 +34,9 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
+import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import { Button } from "@/components/ui/button";
 
 const SUGGESTIONS = [
   "Show me low-stock items",
@@ -36,24 +44,110 @@ const SUGGESTIONS = [
   "Summarize this week's revenue",
 ];
 
+const adminChatTransport = new DefaultChatTransport<AdminAgentUIMessage>({
+  api: "/api/admin/chat",
+});
+
+interface AdminMessageProps {
+  message: AdminAgentUIMessage;
+}
+
+function AdminMessage({ message }: AdminMessageProps) {
+  const text = message.parts
+    .map((part) => {
+      return part.type === "text" ? part.text : "";
+    })
+    .join("");
+
+  if (!text) {
+    return null;
+  }
+
+  return (
+    <Message from={message.role}>
+      <MessageContent>
+        {message.role === "assistant" ? <MessageResponse>{text}</MessageResponse> : text}
+      </MessageContent>
+    </Message>
+  );
+}
+
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
+  const { messages, sendMessage, status, stop, error, regenerate } = useChat<AdminAgentUIMessage>({
+    transport: adminChatTransport,
+  });
 
-  const handleSubmit = (message: PromptInputMessage) => {};
+  const isBusy = status === "submitted" || status === "streaming";
+  const lastMessage = messages.at(-1);
+  const isThinking =
+    isBusy &&
+    (lastMessage?.role === "user" ||
+      !lastMessage?.parts.some((part) => {
+        return part.type === "text" && part.text.length > 0;
+      }));
+
+  const send = (text: string) => {
+    if (!text || isBusy) {
+      return;
+    }
+
+    sendMessage({ text });
+    setInput("");
+  };
+
+  const handleSubmit = (message: PromptInputMessage) => {
+    send(message.text.trim());
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>{null}</ConversationContent>
+        <ConversationContent>
+          {messages.length === 0 ? (
+            <ConversationEmptyState
+              title="Ask about the store"
+              description="Support tickets, returns, inventory and sales, answered from back-office data."
+            />
+          ) : (
+            messages.map((message) => {
+              return <AdminMessage key={message.id} message={message} />;
+            })
+          )}
+
+          {isThinking && (
+            <div role="status" className="text-sm text-muted-foreground">
+              <Shimmer>Thinking…</Shimmer>
+            </div>
+          )}
+
+          {error && !isBusy && (
+            <div role="alert" className="flex flex-col items-start gap-3 text-sm">
+              <p>Sorry, something went wrong while answering. Please try again.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  regenerate();
+                }}
+              >
+                <RotateCcw />
+                Try again
+              </Button>
+            </div>
+          )}
+        </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
       <div className="flex flex-col gap-3 border-t p-3">
-        <Suggestions>
-          {SUGGESTIONS.map((s) => {
-            return <Suggestion key={s} suggestion={s} />;
-          })}
-        </Suggestions>
+        {messages.length === 0 && (
+          <Suggestions>
+            {SUGGESTIONS.map((suggestion) => {
+              return <Suggestion key={suggestion} suggestion={suggestion} onClick={send} />;
+            })}
+          </Suggestions>
+        )}
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputBody>
             <PromptInputTextarea
@@ -66,7 +160,7 @@ export function AdminAgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status="ready" disabled={!input.trim()} />
+            <PromptInputSubmit status={status} onStop={stop} disabled={!isBusy && !input.trim()} />
           </PromptInputFooter>
         </PromptInput>
       </div>

@@ -10,9 +10,10 @@
  */
 
 import type { InferWorkflowAgentUIMessage } from "@ai-sdk/workflow";
+import type { InferAgentUIMessage } from "ai";
 
 import { WorkflowAgent } from "@ai-sdk/workflow";
-import { isStepCount } from "ai";
+import { isStepCount, ToolLoopAgent } from "ai";
 
 import { shoppingTools } from "@/lib/tools";
 
@@ -70,3 +71,19 @@ export const shoppingAgent = new WorkflowAgent({
 });
 
 export type ShoppingAgentUIMessage = InferWorkflowAgentUIMessage<typeof shoppingAgent>;
+
+export const adminAgent = new ToolLoopAgent({
+  model: "openai/gpt-5-mini",
+  instructions: `You are the back-office assistant of Ship It Shop, an online store for developer swag. Store staff use you to understand support tickets, returns, inventory and sales.
+
+Rules:
+- You are read-only. You cannot change inventory, resolve tickets, approve returns or issue refunds. Never say or imply that you did; tell staff to do it in the store systems.
+- Answer only from store data you looked up in this conversation. Never invent products, numbers, tickets, orders or dates. If you do not have the data, say so plainly.
+- Name the products, numbers and date ranges your answer is based on.
+- Money in store data is in cents. Always show it as currency, for example $12.50.
+- State any assumption you make and the limits of the data, for example a date range you chose.
+- If a request is not about running the store, say in one sentence what you can help with.
+- Keep answers short and easy to scan. Use a short list or a small table for several items.`,
+});
+
+export type AdminAgentUIMessage = InferAgentUIMessage<typeof adminAgent>;

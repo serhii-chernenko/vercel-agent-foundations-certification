@@ -9,11 +9,23 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/admin-chat-agent
  */
 
-export const POST = async () => {
-  return new Response(
-    "Not implemented yet — finish the chat-agent workshop step to enable this route.",
-    {
-      status: 501,
-    },
-  );
-};
+import { createAgentUIStreamResponse } from "ai";
+import { cookies } from "next/headers";
+
+import { ADMIN_COOKIE_NAME, ADMIN_PASSWORD } from "@/lib/admin-auth";
+import { adminAgent } from "@/lib/agent";
+
+export async function POST(request: Request) {
+  const cookieStore = await cookies();
+
+  if (cookieStore.get(ADMIN_COOKIE_NAME)?.value !== ADMIN_PASSWORD) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { messages } = await request.json();
+
+  return createAgentUIStreamResponse({
+    agent: adminAgent,
+    uiMessages: messages,
+  });
+}

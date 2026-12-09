@@ -19,6 +19,7 @@ import { DefaultChatTransport } from "ai";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 
+import { AdminAgentSteps, isAdminToolPart } from "@/components/admin-agent-steps";
 import {
   Conversation,
   ConversationContent,
@@ -48,25 +49,51 @@ const adminChatTransport = new DefaultChatTransport<AdminAgentUIMessage>({
   api: "/api/admin/chat",
 });
 
+const PENDING_REPLY: AdminAgentUIMessage = { id: "pending-reply", role: "assistant", parts: [] };
+
 interface AdminMessageProps {
   message: AdminAgentUIMessage;
+  isWorking: boolean;
 }
 
-function AdminMessage({ message }: AdminMessageProps) {
+function AdminMessage({ message, isWorking }: AdminMessageProps) {
   const text = message.parts
     .map((part) => {
       return part.type === "text" ? part.text : "";
     })
     .join("");
+  const toolParts = message.parts.filter(isAdminToolPart);
+  const hasToolResults = toolParts.some((part) => {
+    return part.state === "output-available";
+  });
+  const pendingLabel =
+    isWorking && !text ? (hasToolResults ? "Preparing a reply" : "Thinking") : null;
 
-  if (!text) {
+  if (!text && toolParts.length === 0 && !pendingLabel) {
     return null;
   }
 
+  if (message.role === "user") {
+    return (
+      <Message from="user">
+        <MessageContent>{text}</MessageContent>
+      </Message>
+    );
+  }
+
   return (
-    <Message from={message.role}>
+    <Message from="assistant">
       <MessageContent>
-        {message.role === "assistant" ? <MessageResponse>{text}</MessageResponse> : text}
+        {toolParts.length > 0 ? (
+          <AdminAgentSteps parts={toolParts} pendingLabel={pendingLabel} isWorking={isWorking} />
+        ) : (
+          pendingLabel && (
+            <div role="status" className="text-muted-foreground">
+              <Shimmer>{`${pendingLabel}…`}</Shimmer>
+            </div>
+          )
+        )}
+        {text && <MessageResponse>{text}</MessageResponse>}
       </MessageContent>
     </Message>
   );
@@ -80,12 +107,7 @@ export function AdminAgentChat() {
 
   const isBusy = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
-  const isThinking =
-    isBusy &&
-    (lastMessage?.role === "user" ||
-      !lastMessage?.parts.some((part) => {
-        return part.type === "text" && part.text.length > 0;
-      }));
+  const isAwaitingFirstChunk = isBusy && lastMessage?.role === "user";
 
   const send = (text: string) => {
     if (!text || isBusy) {
@@ -111,15 +133,17 @@ export function AdminAgentChat() {
             />
           ) : (
             messages.map((message) => {
-              return <AdminMessage key={message.id} message={message} />;
+              return (
+                <AdminMessage
+                  key={message.id}
+                  message={message}
+                  isWorking={isBusy && message === lastMessage && message.role === "assistant"}
+                />
+              );
             })
           )}
 
-          {isThinking && (
-            <div role="status" className="text-sm text-muted-foreground">
-              <Shimmer>Thinking…</Shimmer>
-            </div>
-          )}
+          {isAwaitingFirstChunk && <AdminMessage message={PENDING_REPLY} isWorking />}
 
           {error && !isBusy && (
             <div role="alert" className="flex flex-col items-start gap-3 text-sm">

@@ -12,6 +12,7 @@
  */
 
 import type { ReactNode } from "react";
+import type { StickToBottomContext } from "use-stick-to-bottom";
 
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import type { ShoppingAgentUIMessage } from "@/lib/agent";
@@ -19,7 +20,7 @@ import type { ShoppingAgentUIMessage } from "@/lib/agent";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { Bot, RefreshCcw, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Conversation,
@@ -37,12 +38,13 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { ShoppingAgentSteps } from "@/components/shopping-agent-steps";
+import { isShoppingToolPart, ShoppingToolResult } from "@/components/shopping-tool-parts";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 
 const BUBBLE_CLASS = [
   "relative overflow-visible drop-shadow-xs before:absolute before:bottom-0 before:size-3 before:bg-inherit",
-  "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-none group-[.is-user]:before:-right-2 group-[.is-user]:before:[clip-path:polygon(0_0,100%_100%,0_100%)]",
+  "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-none group-[.is-user]:bg-foreground group-[.is-user]:text-background group-[.is-user]:before:-right-2 group-[.is-user]:before:[clip-path:polygon(0_0,100%_100%,0_100%)]",
   "group-[.is-assistant]:rounded-2xl group-[.is-assistant]:rounded-bl-none group-[.is-assistant]:bg-background group-[.is-assistant]:px-4 group-[.is-assistant]:py-3 group-[.is-assistant]:before:-left-2 group-[.is-assistant]:before:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
 ].join(" ");
 
@@ -69,10 +71,80 @@ function ChatBubble({ from, children }: ChatBubbleProps) {
   );
 }
 
-function hasText(message: ShoppingAgentUIMessage | undefined) {
+interface ActivityIndicatorProps {
+  children: string;
+}
+
+function ActivityIndicator({ children }: ActivityIndicatorProps) {
+  return (
+    <div role="status" className="text-muted-foreground">
+      <Shimmer>{children}</Shimmer>
+    </div>
+  );
+}
+
+function showsOwnProgress(message: ShoppingAgentUIMessage) {
+  const lastPart = message.parts.findLast((part) => {
+    return part.type === "text" || isShoppingToolPart(part);
+  });
+
+  return lastPart?.type === "text" && lastPart.text.length > 0;
+}
+
+const PENDING_REPLY: ShoppingAgentUIMessage = { id: "pending-reply", role: "assistant", parts: [] };
+
+interface ChatMessageBubbleProps {
+  message: ShoppingAgentUIMessage;
+  isWorking: boolean;
+}
+
+function ChatMessageBubble({ message, isWorking }: ChatMessageBubbleProps) {
+  const toolParts = message.parts.filter(isShoppingToolPart);
+  const hasSearchResults = toolParts.some((part) => {
+    return part.type === "tool-searchProducts" && part.state === "output-available";
+  });
+  const pendingLabel =
+    isWorking && !showsOwnProgress(message)
+      ? hasSearchResults
+        ? "Preparing a reply"
+        : "Thinking"
+      : null;
+
+  return (
+    <ChatBubble from={message.role}>
+      {toolParts.length > 0 ? (
+        <ShoppingAgentSteps parts={toolParts} pendingLabel={pendingLabel} isWorking={isWorking} />
+      ) : (
+        pendingLabel && <ActivityIndicator>{`${pendingLabel}…`}</ActivityIndicator>
+      )}
+      {message.parts.map((part, index) => {
+        const key = `${message.id}-${index}`;
+
+        if (part.type === "text") {
+          return (
+            <MessageResponse
+              key={key}
+              className="[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-4"
+            >
+              {part.text}
+            </MessageResponse>
+          );
+        }
+
+        if (isShoppingToolPart(part)) {
+          return <ShoppingToolResult key={key} part={part} />;
+        }
+
+        return null;
+      })}
+    </ChatBubble>
+  );
+}
+
+function hasVisibleContent(message: ShoppingAgentUIMessage | undefined) {
   return (
     message?.parts.some((part) => {
-      return part.type === "text" && part.text.length > 0;
+      return (part.type === "text" && part.text.length > 0) || isShoppingToolPart(part);
     }) ?? false
   );
 }
@@ -80,6 +152,7 @@ function hasText(message: ShoppingAgentUIMessage | undefined) {
 export function AgentChat() {
   const [input, setInput] = useState("");
   const [isStopped, setIsStopped] = useState(false);
+  const conversationRef = useRef<StickToBottomContext>(null);
   const { messages, sendMessage, status, stop, error, regenerate } =
     useChat<ShoppingAgentUIMessage>({
       transport: new DefaultChatTransport({ api: "/api/chat" }),
@@ -87,7 +160,7 @@ export function AgentChat() {
 
   const lastMessage = messages.at(-1);
   const isBusy = status === "submitted" || status === "streaming";
-  const isAwaitingFirstChunk = isBusy && (lastMessage?.role === "user" || !hasText(lastMessage));
+  const isAwaitingFirstChunk = isBusy && lastMessage?.role === "user";
   const canRegenerate = isStopped && !isBusy && !input.trim();
 
   const handleStop = () => {
@@ -109,12 +182,13 @@ export function AgentChat() {
 
     setIsStopped(false);
     sendMessage({ text });
+    conversationRef.current?.scrollToBottom();
     setInput("");
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Conversation className="flex-1">
+      <Conversation className="flex-1" contextRef={conversationRef}>
         <ConversationContent>
           {messages.length === 0 ? (
             <ConversationEmptyState
@@ -122,34 +196,31 @@ export function AgentChat() {
               description="Ask me to find products, explain an item, or start a return."
             />
           ) : (
-            messages
-              .filter((message) => {
-                return message.role === "user" || hasText(message);
-              })
-              .map((message) => {
+            [
+              ...messages.map((message, index) => {
+                const isStreamingReply =
+                  isBusy && message.role === "assistant" && message === lastMessage;
+
+                if (message.role !== "user" && !hasVisibleContent(message) && !isStreamingReply) {
+                  return null;
+                }
+
                 return (
-                  <ChatBubble key={message.id} from={message.role}>
-                    {message.parts.map((part, index) => {
-                      return part.type === "text" ? (
-                        <MessageResponse
-                          key={`${message.id}-${index}`}
-                          className="[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-4"
-                        >
-                          {part.text}
-                        </MessageResponse>
-                      ) : null;
-                    })}
-                  </ChatBubble>
+                  <ChatMessageBubble
+                    key={`message-${index}`}
+                    message={message}
+                    isWorking={isStreamingReply}
+                  />
                 );
-              })
-          )}
-          {isAwaitingFirstChunk && (
-            <ChatBubble from="assistant">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Spinner />
-                <Shimmer>Thinking…</Shimmer>
-              </div>
-            </ChatBubble>
+              }),
+              isAwaitingFirstChunk && (
+                <ChatMessageBubble
+                  key={`message-${messages.length}`}
+                  message={PENDING_REPLY}
+                  isWorking
+                />
+              ),
+            ]
           )}
 
           {error && !isBusy && (

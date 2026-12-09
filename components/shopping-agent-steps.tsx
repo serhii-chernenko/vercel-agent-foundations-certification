@@ -1,6 +1,10 @@
 "use client";
 
-import type { SearchProductsPart, ShoppingToolPart } from "@/components/shopping-tool-parts";
+import type {
+  GetProductDetailsPart,
+  SearchProductsPart,
+  ShoppingToolPart,
+} from "@/components/shopping-tool-parts";
 
 import { CircleAlert, CircleCheck, ListChecks } from "lucide-react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
@@ -59,6 +63,38 @@ function searchingLabel(part: SearchProductsPart) {
   return "Searching the catalog";
 }
 
+function failedLabel(part: ShoppingToolPart) {
+  if (part.type === "tool-searchProducts") {
+    return "Couldn’t search the catalog";
+  }
+
+  if (part.type === "tool-getProductDetails") {
+    return "Couldn’t load the product";
+  }
+
+  return "Couldn’t load the categories";
+}
+
+function runningLabel(part: ShoppingToolPart) {
+  if (part.type === "tool-searchProducts") {
+    return searchingLabel(part);
+  }
+
+  if (part.type === "tool-getProductDetails") {
+    return "Checking the product";
+  }
+
+  return "Checking the categories";
+}
+
+function productDetailsLabel(part: GetProductDetailsPart & { state: "output-available" }) {
+  if (part.output.status === "not-found") {
+    return "Product not found";
+  }
+
+  return `Checked ${part.output.product.name}`;
+}
+
 function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
   const step = { id: part.toolCallId, isActive: false, isFailed: false };
 
@@ -66,10 +102,7 @@ function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
     return {
       ...step,
       isFailed: true,
-      label:
-        part.type === "tool-searchProducts"
-          ? "Couldn’t search the catalog"
-          : "Couldn’t load the categories",
+      label: failedLabel(part),
     };
   }
 
@@ -78,11 +111,7 @@ function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
       return { ...step, isFailed: true, label: "Stopped" };
     }
 
-    if (part.type === "tool-searchProducts") {
-      return { ...step, isActive: true, label: searchingLabel(part) };
-    }
-
-    return { ...step, isActive: true, label: "Checking the categories" };
+    return { ...step, isActive: true, label: runningLabel(part) };
   }
 
   if (part.type === "tool-searchProducts") {
@@ -93,6 +122,10 @@ function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
       label: count === 0 ? "No products found" : `Found ${pluralize(count, "product", "products")}`,
       description: describeSearch(part),
     };
+  }
+
+  if (part.type === "tool-getProductDetails") {
+    return { ...step, label: productDetailsLabel(part) };
   }
 
   return {

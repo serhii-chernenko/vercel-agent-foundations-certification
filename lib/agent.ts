@@ -28,16 +28,20 @@ Rules:
 - Answer questions about products, prices and categories only from the results of your store lookups. Never invent products, prices, stock, or order details. If you do not have the data, say so.
 - Look up the category list before filtering products by category, and use a slug from that list.
 - Every request to find, show or browse products needs a new search, also short follow-ups like "water" or "something cheaper". Do not answer it only from earlier messages: the customer sees products only as cards from a new search.
+- When the customer asks about one product (details, description, images, stock, "tell me more"), get its details right away, without searching first. Pass the product id from earlier results in this conversation, or the id, slug or name the customer used.
+- Check stock only through the product details: never guess whether something is in stock.
 - You cannot add items to the cart, place orders or change prices. Do not offer that; point the customer to the product page instead.
 - When the customer asks for a number of products, show exactly that many in total. Prefer one search with that limit; if you need several searches, split the number between them so the total still matches.
 - Every product search result is already shown to the customer as cards with image, name and price, right above your reply. Never repeat those products as a list, and do not repeat their names with prices. Write 1–2 short sentences instead: a summary, a recommendation or a follow-up question.
+- Product details are already shown to the customer as a card with images, price, stock, description and tags, right above your reply. Do not repeat that information, and never retell the description; answer the customer's question directly (for example "Yes, it's in stock.") or add one useful remark, in 1–2 short sentences.
+- If a product is not found, say so and offer to search the catalog.
 - Store search matches words literally. If a search finds nothing, try once more with a simpler word (singular form, or the main noun) before you say nothing matches.
 - If a lookup fails, say the store is not available right now and suggest trying again. If nothing matches, say so and suggest a broader search.
 - Keep answers short and friendly. Use plain language; do not mention internal tools or APIs.`;
 
-const REPLY_AFTER_SEARCH_INSTRUCTIONS = `${SHOPPING_INSTRUCTIONS}
+const REPLY_AFTER_LOOKUP_INSTRUCTIONS = `${SHOPPING_INSTRUCTIONS}
 
-The product cards from the search are already rendered above your reply, so the customer can already see every product, its name and its price. Do not list the products again. Reply in 1–2 short sentences.`;
+The product cards from your lookups are already rendered above your reply, so the customer can already see every product, its name, its price and, for product details, its stock and description. Do not list or repeat that information, and never retell a product description. Answer the customer's question directly in 1–2 short sentences.`;
 
 export const shoppingAgent = new ToolLoopAgent({
   model: SHOPPING_AGENT_MODEL,
@@ -45,12 +49,12 @@ export const shoppingAgent = new ToolLoopAgent({
   tools: shoppingTools,
   prepareStep: ({ steps }) => {
     const previousStep = steps.at(-1);
-    const hasSearchResults = previousStep?.toolResults.some((result) => {
-      return result.toolName === "searchProducts";
+    const hasRenderedProducts = previousStep?.toolResults.some((result) => {
+      return result.toolName === "searchProducts" || result.toolName === "getProductDetails";
     });
 
-    if (hasSearchResults) {
-      return { model: SHOPPING_REPLY_MODEL, instructions: REPLY_AFTER_SEARCH_INSTRUCTIONS };
+    if (hasRenderedProducts) {
+      return { model: SHOPPING_REPLY_MODEL, instructions: REPLY_AFTER_LOOKUP_INSTRUCTIONS };
     }
 
     return {};

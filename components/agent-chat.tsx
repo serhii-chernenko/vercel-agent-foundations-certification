@@ -39,7 +39,11 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ShoppingAgentSteps } from "@/components/shopping-agent-steps";
-import { isShoppingToolPart, ShoppingToolResult } from "@/components/shopping-tool-parts";
+import {
+  getDetailedProductIds,
+  isShoppingToolPart,
+  ShoppingToolResult,
+} from "@/components/shopping-tool-parts";
 import { Button } from "@/components/ui/button";
 
 const BUBBLE_CLASS = [
@@ -100,12 +104,13 @@ interface ChatMessageBubbleProps {
 
 function ChatMessageBubble({ message, isWorking }: ChatMessageBubbleProps) {
   const toolParts = message.parts.filter(isShoppingToolPart);
-  const hasSearchResults = toolParts.some((part) => {
-    return part.type === "tool-searchProducts" && part.state === "output-available";
+  const detailedProductIds = getDetailedProductIds(toolParts);
+  const hasRenderedProducts = toolParts.some((part) => {
+    return part.type !== "tool-getAllCategories" && part.state === "output-available";
   });
   const pendingLabel =
     isWorking && !showsOwnProgress(message)
-      ? hasSearchResults
+      ? hasRenderedProducts
         ? "Preparing a reply"
         : "Thinking"
       : null;
@@ -132,7 +137,14 @@ function ChatMessageBubble({ message, isWorking }: ChatMessageBubbleProps) {
         }
 
         if (isShoppingToolPart(part)) {
-          return <ShoppingToolResult key={key} part={part} />;
+          return (
+            <ShoppingToolResult
+              key={key}
+              part={part}
+              detailedProductIds={detailedProductIds}
+              isWorking={isWorking}
+            />
+          );
         }
 
         return null;

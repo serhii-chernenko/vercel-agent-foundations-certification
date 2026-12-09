@@ -2,6 +2,7 @@
 
 import type {
   GetProductDetailsPart,
+  ReturnOrderPart,
   SearchProductsPart,
   ShoppingToolPart,
 } from "@/components/shopping-tool-parts";
@@ -72,6 +73,10 @@ function failedLabel(part: ShoppingToolPart) {
     return "Couldn’t load the product";
   }
 
+  if (part.type === "tool-returnOrder") {
+    return "Couldn’t file the return";
+  }
+
   return "Couldn’t load the categories";
 }
 
@@ -84,6 +89,10 @@ function runningLabel(part: ShoppingToolPart) {
     return "Checking the product";
   }
 
+  if (part.type === "tool-returnOrder") {
+    return "Filing the return";
+  }
+
   return "Checking the categories";
 }
 
@@ -93,6 +102,18 @@ function productDetailsLabel(part: GetProductDetailsPart & { state: "output-avai
   }
 
   return `Checked ${part.output.product.name}`;
+}
+
+function returnOrderLabel(part: ReturnOrderPart & { state: "output-available" }) {
+  if (part.output.status === "not-found") {
+    return "Order not found";
+  }
+
+  if (part.output.status === "in-progress") {
+    return `Return already in progress for order #${part.output.orderId}`;
+  }
+
+  return `Filed a return for order #${part.output.orderId}`;
 }
 
 function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
@@ -126,6 +147,10 @@ function toStep(part: ShoppingToolPart, isWorking: boolean): AgentStep {
 
   if (part.type === "tool-getProductDetails") {
     return { ...step, label: productDetailsLabel(part) };
+  }
+
+  if (part.type === "tool-returnOrder") {
+    return { ...step, label: returnOrderLabel(part) };
   }
 
   return {

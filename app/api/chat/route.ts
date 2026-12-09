@@ -9,15 +9,32 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/chat-agent
  */
 
-import { createAgentUIStreamResponse } from "ai";
+import type { ShoppingAgentUIMessage } from "@/lib/agent";
 
-import { shoppingAgent } from "@/lib/agent";
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
+import { createUIMessageStreamResponse, safeValidateUIMessages } from "ai";
+import { start } from "workflow/api";
+
+import { shoppingTools } from "@/lib/tools";
+import { shoppingChatFlow } from "@/lib/workflows/chat-flow";
 
 export async function POST(request: Request) {
-  const { messages } = await request.json();
+  const body = await request.json().catch(() => {
+    return null;
+  });
+  const validation = await safeValidateUIMessages<ShoppingAgentUIMessage>({
+    messages: body?.messages,
+    tools: shoppingTools,
+  });
 
-  return createAgentUIStreamResponse({
-    agent: shoppingAgent,
-    uiMessages: messages,
+  if (!validation.success) {
+    return Response.json({ error: "Invalid chat messages." }, { status: 400 });
+  }
+
+  const run = await start(shoppingChatFlow, [validation.data]);
+
+  return createUIMessageStreamResponse({
+    stream: run.readable.pipeThrough(createModelCallToUIChunkTransform()),
+    headers: { "x-workflow-run-id": run.runId },
   });
 }

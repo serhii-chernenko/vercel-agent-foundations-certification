@@ -5,6 +5,7 @@ const KEEP_LATEST_SNAPSHOT_FOREVER = { count: 1, expiration: 0 };
 const MEMORY_DIRECTORY = "/vercel/sandbox/memory";
 const MEMORY_FILE = `${MEMORY_DIRECTORY}/notes.md`;
 const MAX_MEMORY_LENGTH = 4000;
+const APPEND_NOTE_SCRIPT = `mkdir -p ${MEMORY_DIRECTORY} && exec 9>${MEMORY_DIRECTORY}/.lock && flock 9 && { grep -qxF -- "$NOTE_LINE" ${MEMORY_FILE} 2>/dev/null || printf '%s\\n' "$NOTE_LINE" >> ${MEMORY_FILE}; }`;
 
 async function getAdminSandbox() {
   const sandbox = await Sandbox.getOrCreate({
@@ -74,4 +75,18 @@ export async function readWorkspaceMemory() {
   const memory = await sandbox.readFileToBuffer({ path: MEMORY_FILE });
 
   return memory ? keepNewestNotes(memory.toString("utf8")) : "";
+}
+
+export async function appendWorkspaceMemory(note: string) {
+  const sandbox = await getAdminSandbox();
+  const result = await sandbox.runCommand({
+    cmd: "bash",
+    args: ["-o", "pipefail", "-c", APPEND_NOTE_SCRIPT],
+    env: { NOTE_LINE: `- ${note}` },
+    timeoutMs: 10 * 1000,
+  });
+
+  if (result.exitCode !== 0) {
+    throw new Error(`Saving the note failed: ${await result.stderr()}`);
+  }
 }

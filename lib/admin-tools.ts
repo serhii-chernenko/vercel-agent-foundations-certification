@@ -10,7 +10,11 @@ import { tool } from "ai";
 import { FatalError } from "workflow";
 import { z } from "zod";
 
-import { runWorkspaceCommand, writeWorkspaceFile } from "@/lib/admin-sandbox";
+import {
+  appendWorkspaceMemory,
+  runWorkspaceCommand,
+  writeWorkspaceFile,
+} from "@/lib/admin-sandbox";
 import {
   getBackOfficeReturns,
   getBackOfficeSales,
@@ -222,6 +226,24 @@ async function runBashCommand({ command }: { command: string }) {
   }
 }
 
+async function saveStaffNote({ note }: { note: string }) {
+  "use step";
+
+  const savedNote = note.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+
+  if (!savedNote) {
+    throw new FatalError("The note is empty.");
+  }
+
+  try {
+    await appendWorkspaceMemory(savedNote);
+  } catch (error) {
+    throw new Error(WORKSPACE_UNAVAILABLE, { cause: error });
+  }
+
+  return { note: savedNote };
+}
+
 export const getSupportTickets = tool({
   description:
     "List customer support tickets from the back office, newest first, with filters for date range, status, priority, category and assignee.",
@@ -331,7 +353,7 @@ Files (JSON arrays, money in cents):
 
 export const bash = tool({
   description:
-    "Run a bash command in the isolated analysis workspace: Linux with node, python3, jq and sqlite3, no internet. Use it to compute totals, rates, rankings and joins over the files loaded with loadStoreData. Write one short node or python3 script per question that prints only the final rows as tab-separated values, never raw rows, whole files or markdown; the file shapes are in the loadStoreData description. Pipelines fail if any part fails. Output over 2000 characters is cut. Returns exitCode, stdout and stderr; a non-zero exitCode means the command failed, 137 means it ran longer than 60 seconds.",
+    "Run a bash command in the isolated analysis workspace: Linux with node, python3, jq and sqlite3, no internet. Use it to compute totals, rates, rankings and joins over the files loaded with loadStoreData. Never read or change the memory folder; use saveMemory for notes. Write one short node or python3 script per question that prints only the final rows as tab-separated values, never raw rows, whole files or markdown; the file shapes are in the loadStoreData description. Pipelines fail if any part fails. Output over 2000 characters is cut. Returns exitCode, stdout and stderr; a non-zero exitCode means the command failed, 137 means it ran longer than 60 seconds.",
   inputSchema: z.object({
     purpose: z
       .string()
@@ -346,6 +368,22 @@ export const bash = tool({
   execute: runBashCommand,
 });
 
+export const saveMemory = tool({
+  description:
+    "Save one lasting note for future admin conversations: a staff preference, a correction of your earlier answer, or business context such as what counts as low stock. Saved notes are added to your instructions at the start of every new conversation. Never save store data such as numbers, stock levels, orders, tickets or sales, and never save personal data or secrets such as passwords.",
+  inputSchema: z.object({
+    note: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe(
+        "The note as one short sentence in plain words, for example: Low stock means fewer than 10 units.",
+      ),
+  }),
+  execute: saveStaffNote,
+});
+
 export const adminTools = {
   getSupportTickets,
   getReturnsHistory,
@@ -355,4 +393,5 @@ export const adminTools = {
   getAllCategories,
   loadStoreData,
   bash,
+  saveMemory,
 };

@@ -1,15 +1,22 @@
 import { Sandbox } from "@vercel/sandbox";
 
 const MAX_OUTPUT_LENGTH = 2000;
+const KEEP_LATEST_SNAPSHOT_FOREVER = { count: 1, expiration: 0 };
 
-function getAdminSandbox() {
-  return Sandbox.getOrCreate({
+async function getAdminSandbox() {
+  const sandbox = await Sandbox.getOrCreate({
     name: "store-admin-workspace",
     persistent: true,
     networkPolicy: "deny-all",
     timeout: 5 * 60 * 1000,
-    keepLastSnapshots: { count: 1 },
+    keepLastSnapshots: KEEP_LATEST_SNAPSHOT_FOREVER,
   });
+
+  if (sandbox.keepLastSnapshots?.expiration !== 0) {
+    await sandbox.update({ keepLastSnapshots: KEEP_LATEST_SNAPSHOT_FOREVER });
+  }
+
+  return sandbox;
 }
 
 function truncateOutput(text: string) {

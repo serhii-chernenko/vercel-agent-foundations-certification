@@ -11,7 +11,6 @@
  * Workshop docs: https://agent-foundations-certification.vercel.app/docs/chat-agent
  */
 
-import type { ReactNode } from "react";
 import type { StickToBottomContext } from "use-stick-to-bottom";
 
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
@@ -19,7 +18,7 @@ import type { ShoppingAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
-import { Bot, MessageSquarePlus, RefreshCcw, RotateCcw } from "lucide-react";
+import { MessageSquarePlus, RefreshCcw, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -28,7 +27,6 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputBody,
@@ -38,7 +36,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Shimmer } from "@/components/ai-elements/shimmer";
+import { ActivityIndicator, ChatBubble, ChatResponse } from "@/components/chat-bubble";
 import { ShoppingAgentSteps } from "@/components/shopping-agent-steps";
 import {
   getDetailedProductIds,
@@ -46,47 +44,6 @@ import {
   ShoppingToolResult,
 } from "@/components/shopping-tool-parts";
 import { Button } from "@/components/ui/button";
-
-const BUBBLE_CLASS = [
-  "relative overflow-visible drop-shadow-xs before:absolute before:bottom-0 before:size-3 before:bg-inherit",
-  "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-none group-[.is-user]:bg-foreground group-[.is-user]:text-background group-[.is-user]:before:-right-2 group-[.is-user]:before:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-  "group-[.is-assistant]:rounded-2xl group-[.is-assistant]:rounded-bl-none group-[.is-assistant]:bg-background group-[.is-assistant]:px-4 group-[.is-assistant]:py-3 group-[.is-assistant]:before:-left-2 group-[.is-assistant]:before:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
-].join(" ");
-
-interface ChatBubbleProps {
-  from: ShoppingAgentUIMessage["role"];
-  children: ReactNode;
-}
-
-function ChatBubble({ from, children }: ChatBubbleProps) {
-  const isAssistant = from === "assistant";
-
-  return (
-    <Message from={from} className={isAssistant ? "flex-row items-end gap-3" : undefined}>
-      {isAssistant && (
-        <div
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-foreground drop-shadow-xs"
-        >
-          <Bot className="size-4" />
-        </div>
-      )}
-      <MessageContent className={BUBBLE_CLASS}>{children}</MessageContent>
-    </Message>
-  );
-}
-
-interface ActivityIndicatorProps {
-  children: string;
-}
-
-function ActivityIndicator({ children }: ActivityIndicatorProps) {
-  return (
-    <div role="status" className="text-muted-foreground">
-      <Shimmer>{children}</Shimmer>
-    </div>
-  );
-}
 
 function showsOwnProgress(message: ShoppingAgentUIMessage) {
   const lastPart = message.parts.findLast((part) => {
@@ -127,14 +84,7 @@ function ChatMessageBubble({ message, isWorking }: ChatMessageBubbleProps) {
         const key = `${message.id}-${index}`;
 
         if (part.type === "text") {
-          return (
-            <MessageResponse
-              key={key}
-              className="[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-4"
-            >
-              {part.text}
-            </MessageResponse>
-          );
+          return <ChatResponse key={key}>{part.text}</ChatResponse>;
         }
 
         if (isShoppingToolPart(part)) {

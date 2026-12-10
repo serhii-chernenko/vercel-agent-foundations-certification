@@ -1,36 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
-
+import type { AgentStep } from "@/components/agent-steps";
 import type { AdminAgentUIMessage } from "@/lib/agent";
 
-import { CircleAlert, CircleCheck, ListChecks } from "lucide-react";
-import { useStickToBottomContext } from "use-stick-to-bottom";
-
 import { AdminCommandOutput, isBashToolPart } from "@/components/admin-command-output";
-import {
-  ChainOfThought,
-  ChainOfThoughtContent,
-  ChainOfThoughtHeader,
-  ChainOfThoughtStep,
-} from "@/components/ai-elements/chain-of-thought";
-import { Shimmer } from "@/components/ai-elements/shimmer";
-import { Spinner } from "@/components/ui/spinner";
+import { AgentSteps, pluralize } from "@/components/agent-steps";
 
 type AdminMessagePart = AdminAgentUIMessage["parts"][number];
 
 export type AdminToolPart = Extract<AdminMessagePart, { type: `tool-${string}` }>;
 
 type FinishedAdminToolPart = AdminToolPart & { state: "output-available" };
-
-interface AdminStep {
-  id: string;
-  label: string;
-  description?: string;
-  details?: ReactNode;
-  isActive: boolean;
-  isFailed: boolean;
-}
 
 interface AdminAgentStepsProps {
   parts: AdminToolPart[];
@@ -65,15 +45,11 @@ export function isAdminToolPart(part: AdminMessagePart): part is AdminToolPart {
   return part.type in TOOL_ACTIVITY;
 }
 
-function pluralize(count: number, singular: string, plural: string) {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
 function formatRange({ from, to }: { from: string; to: string }) {
   return `${from.slice(0, 10)} – ${to.slice(0, 10)}`;
 }
 
-function finishedStep(part: FinishedAdminToolPart): Pick<AdminStep, "label" | "description"> {
+function finishedStep(part: FinishedAdminToolPart): Pick<AgentStep, "label" | "description"> {
   switch (part.type) {
     case "tool-getSupportTickets":
       return {
@@ -121,7 +97,7 @@ function runningLabel(part: AdminToolPart) {
   return TOOL_ACTIVITY[part.type].running;
 }
 
-function toStatus(part: AdminToolPart, isWorking: boolean): AdminStep {
+function toStatus(part: AdminToolPart, isWorking: boolean): AgentStep {
   const step = { id: part.toolCallId, isActive: false, isFailed: false };
 
   if (part.state === "output-error" || part.state === "output-denied") {
@@ -152,7 +128,7 @@ function toStatus(part: AdminToolPart, isWorking: boolean): AdminStep {
   return { ...step, ...finishedStep(part) };
 }
 
-function toStep(part: AdminToolPart, isWorking: boolean): AdminStep {
+function toStep(part: AdminToolPart, isWorking: boolean): AgentStep {
   const step = toStatus(part, isWorking);
 
   if (isBashToolPart(part)) {
@@ -163,20 +139,8 @@ function toStep(part: AdminToolPart, isWorking: boolean): AdminStep {
 }
 
 export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentStepsProps) {
-  const { stopScroll } = useStickToBottomContext();
   const steps = parts.map((part) => {
     return toStep(part, isWorking);
-  });
-  const hasActiveStep = steps.some((step) => {
-    return step.isActive;
-  });
-
-  if (pendingLabel && !hasActiveStep) {
-    steps.push({ id: "pending", label: pendingLabel, isActive: true, isFailed: false });
-  }
-
-  const activeStep = steps.find((step) => {
-    return step.isActive;
   });
   const failedCount = steps.filter((step) => {
     return step.isFailed;
@@ -184,31 +148,10 @@ export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentSt
   const summary = `Checked store data · ${pluralize(parts.length, "step", "steps")}`;
 
   return (
-    <ChainOfThought className="not-last:mb-2" onOpenChange={stopScroll}>
-      <ChainOfThoughtHeader icon={activeStep ? null : ListChecks}>
-        {activeStep ? (
-          <Shimmer>{`${activeStep.label}…`}</Shimmer>
-        ) : (
-          `${summary}${failedCount > 0 ? ` · ${failedCount} failed` : ""}`
-        )}
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent>
-        {steps.map((step) => {
-          const icon = step.isActive ? Spinner : step.isFailed ? CircleAlert : CircleCheck;
-
-          return (
-            <ChainOfThoughtStep
-              key={step.id}
-              icon={icon}
-              label={step.label}
-              description={step.description}
-              status={step.isActive ? "active" : "complete"}
-            >
-              {step.details}
-            </ChainOfThoughtStep>
-          );
-        })}
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+    <AgentSteps
+      steps={steps}
+      pendingLabel={pendingLabel}
+      summary={failedCount > 0 ? `${summary} · ${failedCount} failed` : summary}
+    />
   );
 }

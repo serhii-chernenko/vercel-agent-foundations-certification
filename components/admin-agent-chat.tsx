@@ -26,7 +26,6 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputBody,
@@ -35,8 +34,8 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import { ActivityIndicator, ChatBubble, ChatResponse } from "@/components/chat-bubble";
 import { Button } from "@/components/ui/button";
 
 const SUGGESTIONS = [
@@ -115,29 +114,15 @@ function AdminMessage({ message, isWorking }: AdminMessageProps) {
     return null;
   }
 
-  if (message.role === "user") {
-    return (
-      <Message from="user">
-        <MessageContent>{text}</MessageContent>
-      </Message>
-    );
-  }
-
   return (
-    <Message from="assistant">
-      <MessageContent>
-        {toolParts.length > 0 ? (
-          <AdminAgentSteps parts={toolParts} pendingLabel={pendingLabel} isWorking={isWorking} />
-        ) : (
-          pendingLabel && (
-            <div role="status" className="text-muted-foreground">
-              <Shimmer>{`${pendingLabel}…`}</Shimmer>
-            </div>
-          )
-        )}
-        {text && <MessageResponse>{text}</MessageResponse>}
-      </MessageContent>
-    </Message>
+    <ChatBubble from={message.role} isWide={toolParts.length > 0}>
+      {toolParts.length > 0 ? (
+        <AdminAgentSteps parts={toolParts} pendingLabel={pendingLabel} isWorking={isWorking} />
+      ) : (
+        pendingLabel && <ActivityIndicator>{`${pendingLabel}…`}</ActivityIndicator>
+      )}
+      {text && <ChatResponse>{text}</ChatResponse>}
+    </ChatBubble>
   );
 }
 

@@ -48,7 +48,7 @@ export function AgentSteps({ steps, pendingLabel, summary }: AgentStepsProps) {
 
   return (
     <ChainOfThought className="not-last:mb-2" onOpenChange={stopScroll}>
-      <ChainOfThoughtHeader icon={activeStep ? null : ListChecks}>
+      <ChainOfThoughtHeader className="w-fit" icon={activeStep ? null : ListChecks}>
         {activeStep ? <Shimmer>{`${activeStep.label}…`}</Shimmer> : summary}
       </ChainOfThoughtHeader>
       <ChainOfThoughtContent>

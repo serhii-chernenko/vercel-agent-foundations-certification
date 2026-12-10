@@ -115,7 +115,7 @@ function AdminMessage({ message, isWorking }: AdminMessageProps) {
   }
 
   return (
-    <ChatBubble from={message.role}>
+    <ChatBubble from={message.role} isWide={toolParts.length > 0}>
       {toolParts.length > 0 ? (
         <AdminAgentSteps parts={toolParts} pendingLabel={pendingLabel} isWorking={isWorking} />
       ) : (

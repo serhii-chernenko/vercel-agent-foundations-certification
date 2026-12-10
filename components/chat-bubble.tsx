@@ -7,19 +7,21 @@ import { Bot } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { cn } from "@/lib/utils";
 
 const BUBBLE_CLASS = [
   "relative overflow-visible drop-shadow-xs before:absolute before:bottom-0 before:size-3 before:bg-inherit",
   "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-none group-[.is-user]:bg-foreground group-[.is-user]:text-background group-[.is-user]:before:-right-2 group-[.is-user]:before:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-  "group-[.is-assistant]:rounded-2xl group-[.is-assistant]:rounded-bl-none group-[.is-assistant]:bg-background group-[.is-assistant]:px-4 group-[.is-assistant]:py-3 group-[.is-assistant]:before:-left-2 group-[.is-assistant]:before:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
+  "group-[.is-assistant]:has-[table]:flex-1 group-[.is-assistant]:rounded-2xl group-[.is-assistant]:rounded-bl-none group-[.is-assistant]:bg-background group-[.is-assistant]:px-4 group-[.is-assistant]:py-3 group-[.is-assistant]:before:-left-2 group-[.is-assistant]:before:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
 ].join(" ");
 
 interface ChatBubbleProps {
   from: UIMessage["role"];
+  isWide?: boolean;
   children: ReactNode;
 }
 
-export function ChatBubble({ from, children }: ChatBubbleProps) {
+export function ChatBubble({ from, isWide = false, children }: ChatBubbleProps) {
   const isAssistant = from === "assistant";
 
   return (
@@ -32,7 +34,7 @@ export function ChatBubble({ from, children }: ChatBubbleProps) {
           <Bot className="size-4" />
         </div>
       )}
-      <MessageContent className={BUBBLE_CLASS}>{children}</MessageContent>
+      <MessageContent className={cn(BUBBLE_CLASS, isWide && "flex-1")}>{children}</MessageContent>
     </Message>
   );
 }

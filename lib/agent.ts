@@ -18,7 +18,7 @@ import { adminTools } from "@/lib/admin-tools";
 import { shoppingTools } from "@/lib/tools";
 
 export const AGENT_MODEL = "zai/glm-4.7";
-export const SHOPPING_REPLY_MODEL = "openai/gpt-5.4-nano";
+export const SHOPPING_REPLY_MODEL = "openai/gpt-oss-120b";
 
 const SHOPPING_INSTRUCTIONS = `You are the shopping assistant of Ship It Shop, an online store for developer swag.
 

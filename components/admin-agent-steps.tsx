@@ -1,10 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { AdminAgentUIMessage } from "@/lib/agent";
 
 import { CircleAlert, CircleCheck, ListChecks } from "lucide-react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 
+import { AdminCommandOutput, isBashToolPart } from "@/components/admin-command-output";
 import {
   ChainOfThought,
   ChainOfThoughtContent,
@@ -24,6 +27,7 @@ interface AdminStep {
   id: string;
   label: string;
   description?: string;
+  details?: ReactNode;
   isActive: boolean;
   isFailed: boolean;
 }
@@ -50,6 +54,11 @@ const TOOL_ACTIVITY: Record<AdminToolPart["type"], { running: string; failed: st
     running: "Checking the categories",
     failed: "Couldn’t load the categories",
   },
+  "tool-loadStoreData": {
+    running: "Loading store data for analysis",
+    failed: "Couldn’t load store data for analysis",
+  },
+  "tool-bash": { running: "Running a calculation", failed: "The calculation couldn’t run" },
 };
 
 export function isAdminToolPart(part: AdminMessagePart): part is AdminToolPart {
@@ -91,14 +100,45 @@ function finishedStep(part: FinishedAdminToolPart): Pick<AdminStep, "label" | "d
       return {
         label: `Checked ${pluralize(part.output.categories.length, "category", "categories")}`,
       };
+    case "tool-loadStoreData":
+      return {
+        label: `Loaded ${pluralize(part.output.rows, "row", "rows")} of ${part.output.dataset} data`,
+        description:
+          part.output.from && part.output.to
+            ? formatRange({ from: part.output.from, to: part.output.to })
+            : undefined,
+      };
+    case "tool-bash":
+      return { label: part.input.purpose };
   }
 }
 
-function toStep(part: AdminToolPart, isWorking: boolean): AdminStep {
+function runningLabel(part: AdminToolPart) {
+  if (isBashToolPart(part) && part.input?.purpose) {
+    return part.input.purpose;
+  }
+
+  return TOOL_ACTIVITY[part.type].running;
+}
+
+function toStatus(part: AdminToolPart, isWorking: boolean): AdminStep {
   const step = { id: part.toolCallId, isActive: false, isFailed: false };
 
   if (part.state === "output-error" || part.state === "output-denied") {
     return { ...step, isFailed: true, label: TOOL_ACTIVITY[part.type].failed };
+  }
+
+  if (
+    part.type === "tool-bash" &&
+    part.state === "output-available" &&
+    part.output.exitCode !== 0
+  ) {
+    return {
+      ...step,
+      isFailed: true,
+      label: part.input.purpose,
+      description: "The calculation failed",
+    };
   }
 
   if (part.state !== "output-available") {
@@ -106,10 +146,20 @@ function toStep(part: AdminToolPart, isWorking: boolean): AdminStep {
       return { ...step, isFailed: true, label: "Stopped" };
     }
 
-    return { ...step, isActive: true, label: TOOL_ACTIVITY[part.type].running };
+    return { ...step, isActive: true, label: runningLabel(part) };
   }
 
   return { ...step, ...finishedStep(part) };
+}
+
+function toStep(part: AdminToolPart, isWorking: boolean): AdminStep {
+  const step = toStatus(part, isWorking);
+
+  if (isBashToolPart(part)) {
+    return { ...step, details: <AdminCommandOutput part={part} isWorking={isWorking} /> };
+  }
+
+  return step;
 }
 
 export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentStepsProps) {
@@ -128,6 +178,10 @@ export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentSt
   const activeStep = steps.find((step) => {
     return step.isActive;
   });
+  const failedCount = steps.filter((step) => {
+    return step.isFailed;
+  }).length;
+  const summary = `Checked store data · ${pluralize(parts.length, "step", "steps")}`;
 
   return (
     <ChainOfThought className="not-last:mb-2" onOpenChange={stopScroll}>
@@ -135,7 +189,7 @@ export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentSt
         {activeStep ? (
           <Shimmer>{`${activeStep.label}…`}</Shimmer>
         ) : (
-          `Checked store data · ${pluralize(parts.length, "step", "steps")}`
+          `${summary}${failedCount > 0 ? ` · ${failedCount} failed` : ""}`
         )}
       </ChainOfThoughtHeader>
       <ChainOfThoughtContent>
@@ -149,7 +203,9 @@ export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentSt
               label={step.label}
               description={step.description}
               status={step.isActive ? "active" : "complete"}
-            />
+            >
+              {step.details}
+            </ChainOfThoughtStep>
           );
         })}
       </ChainOfThoughtContent>

@@ -4,12 +4,13 @@ import type {
   GetBackOfficeStockParams,
   GetBackOfficeSupportTicketsParams,
 } from "@/lib/api";
-import type { Return, SupportTicket } from "@/lib/types";
+import type { Return, StockEntry, SupportTicket } from "@/lib/types";
 
 import { tool } from "ai";
 import { FatalError } from "workflow";
 import { z } from "zod";
 
+import { runWorkspaceCommand, writeWorkspaceFile } from "@/lib/admin-sandbox";
 import {
   getBackOfficeReturns,
   getBackOfficeSales,
@@ -38,6 +39,23 @@ function isOrderedRange({ from, to }: DateRange) {
 }
 
 const orderedRangeError = { message: "`from` must be on or before `to`.", path: ["from"] };
+
+const MAX_LIST_LIMIT = 500;
+
+const WORKSPACE_UNAVAILABLE = "The analysis workspace is unavailable right now.";
+
+type StoreDataset = "returns" | "sales" | "stock" | "tickets";
+
+interface LoadStoreDataInput extends DateRange {
+  dataset: StoreDataset;
+}
+
+interface StoreDataRows {
+  rows: unknown[];
+  from: string | null;
+  to: string | null;
+  isComplete: boolean;
+}
 
 function toTicketSummary(ticket: SupportTicket) {
   return {
@@ -120,6 +138,87 @@ async function summarizeSales(input: GetBackOfficeSalesParams) {
     }
 
     throw toStepError(error, "The sales analytics are unavailable right now.");
+  }
+}
+
+async function fetchAllStock() {
+  const entries: StockEntry[] = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const { data, meta } = await getBackOfficeStock({ page, limit: 200 });
+
+    entries.push(...data);
+    hasNextPage = meta.pagination.hasNextPage;
+    page += 1;
+  }
+
+  return entries;
+}
+
+async function fetchStoreData({ dataset, from, to }: LoadStoreDataInput): Promise<StoreDataRows> {
+  switch (dataset) {
+    case "returns": {
+      const { data, meta } = await getBackOfficeReturns({ from, to, limit: MAX_LIST_LIMIT });
+
+      return {
+        rows: data.map(toReturnSummary),
+        from: meta.from,
+        to: meta.to,
+        isComplete: data.length < MAX_LIST_LIMIT,
+      };
+    }
+    case "tickets": {
+      const { data, meta } = await getBackOfficeSupportTickets({ from, to, limit: MAX_LIST_LIMIT });
+
+      return {
+        rows: data.map(toTicketSummary),
+        from: meta.from,
+        to: meta.to,
+        isComplete: data.length < MAX_LIST_LIMIT,
+      };
+    }
+    case "sales": {
+      const { data, meta } = await getBackOfficeSales({ from, to });
+
+      return { rows: data, from: meta.from, to: meta.to, isComplete: true };
+    }
+    case "stock": {
+      return { rows: await fetchAllStock(), from: null, to: null, isComplete: true };
+    }
+  }
+}
+
+async function loadStoreDataIntoWorkspace(input: LoadStoreDataInput) {
+  "use step";
+
+  const storeData = await fetchStoreData(input).catch((error: unknown) => {
+    throw toStepError(error, `The ${input.dataset} data is unavailable right now.`);
+  });
+  const file = `data/${input.dataset}.json`;
+
+  await writeWorkspaceFile(file, JSON.stringify(storeData.rows)).catch((error: unknown) => {
+    throw new Error(WORKSPACE_UNAVAILABLE, { cause: error });
+  });
+
+  return {
+    dataset: input.dataset,
+    file,
+    rows: storeData.rows.length,
+    from: storeData.from,
+    to: storeData.to,
+    isComplete: storeData.isComplete,
+  };
+}
+
+async function runBashCommand({ command }: { command: string }) {
+  "use step";
+
+  try {
+    return await runWorkspaceCommand(command);
+  } catch (error) {
+    throw new Error(WORKSPACE_UNAVAILABLE, { cause: error });
   }
 }
 
@@ -214,6 +313,39 @@ export const getSalesAnalytics = tool({
   execute: summarizeSales,
 });
 
+export const loadStoreData = tool({
+  description: `Load fresh back-office data into a JSON file in the analysis workspace, so bash can compute totals, rates, rankings and joins over it. Returns the file path and row count, not the rows. Loading again overwrites the file.
+Files (JSON arrays, money in cents):
+- returns → data/returns.json: id, orderId, order {id, total, status} or null, items [{productId, quantity}], reason, status, decision, refundAmountCents, notes, createdAt, processedAt. Newest ${MAX_LIST_LIMIT} at most.
+- sales → data/sales.json: productId, product {id, name, slug, category, price}, unitsSold, ordersCount, revenue, currency. One row per product.
+- stock → data/stock.json: productId, product {id, name, slug, category}, stock, inStock, lowStock, updatedAt. Every product, current levels; the date range is ignored.
+- tickets → data/tickets.json: id, subject, status, priority, category, assignee, relatedOrderId, relatedReturnId, messagePreview, createdAt, lastMessageAt. Newest ${MAX_LIST_LIMIT} at most.`,
+  inputSchema: z
+    .object({
+      dataset: z.enum(["returns", "sales", "stock", "tickets"]),
+      ...dateRangeSchema,
+    })
+    .refine(isOrderedRange, orderedRangeError),
+  execute: loadStoreDataIntoWorkspace,
+});
+
+export const bash = tool({
+  description:
+    "Run a bash command in the isolated analysis workspace: Linux with node, python3, jq and sqlite3, no internet. Use it to compute totals, rates, rankings and joins over the files loaded with loadStoreData. Write one short node or python3 script per question that prints only the final rows as tab-separated values, never raw rows, whole files or markdown; the file shapes are in the loadStoreData description. Pipelines fail if any part fails. Output over 2000 characters is cut. Returns exitCode, stdout and stderr; a non-zero exitCode means the command failed, 137 means it ran longer than 60 seconds.",
+  inputSchema: z.object({
+    purpose: z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .describe(
+        "What this calculation finds, in under 60 characters of plain words for store staff, without tool, file or field names. For example: Return rate per product, last 30 days.",
+      ),
+    command: z.string().trim().min(1).max(4000).describe("The bash command to run."),
+  }),
+  execute: runBashCommand,
+});
+
 export const adminTools = {
   getSupportTickets,
   getReturnsHistory,
@@ -221,4 +353,6 @@ export const adminTools = {
   getSalesAnalytics,
   searchProducts,
   getAllCategories,
+  loadStoreData,
+  bash,
 };

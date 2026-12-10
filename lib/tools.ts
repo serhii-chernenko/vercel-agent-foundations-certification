@@ -106,7 +106,13 @@ async function findProducts({ query, category, limit = DEFAULT_SEARCH_LIMIT }: P
       limit,
     });
 
-    return { products: products.map(toProductSummary) };
+    if (products.length > 0 || !query) {
+      return { products: products.map(toProductSummary) };
+    }
+
+    const productsByWords = await findProductsByNameWords(query, category);
+
+    return { products: productsByWords.slice(0, limit).map(toProductSummary) };
   } catch (error) {
     throw toStepError(error, "The product search is unavailable right now.");
   }
@@ -150,7 +156,43 @@ async function findProduct(reference: string) {
 
   const [match] = await getProducts({ search: reference, limit: 1 });
 
-  return match ?? null;
+  if (match) {
+    return match;
+  }
+
+  const matches = await findProductsByNameWords(reference);
+
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function toSingularWord(word: string) {
+  return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
+}
+
+async function findProductsByNameWords(reference: string, category?: string) {
+  const phrase = reference.toLowerCase().trim();
+  const words = phrase.split(/\s+/).filter(Boolean).map(toSingularWord);
+
+  if (words.length < 2 && words.join(" ") === phrase) {
+    return [];
+  }
+
+  const longestWord = words.reduce((longest, word) => {
+    return word.length > longest.length ? word : longest;
+  });
+  const candidates = await getProducts({
+    search: longestWord,
+    category: category || undefined,
+    limit: MAX_SEARCH_LIMIT,
+  });
+
+  return candidates.filter((product) => {
+    const name = product.name.toLowerCase();
+
+    return words.every((word) => {
+      return name.includes(word);
+    });
+  });
 }
 
 async function findAvailability(productId: string) {

@@ -105,7 +105,7 @@
   },
   "lint-staged": {
     "*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}": [
-      "oxlint --fix",
+      "oxlint --fix --no-error-on-unmatched-pattern",
       "oxfmt --write"
     ],
     "*.{json,jsonc,md,css}": "oxfmt --write --no-error-on-unmatched-pattern"

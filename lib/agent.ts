@@ -91,12 +91,18 @@ Rules:
 - When a question names a product, search the catalog first to find its id, then use that id in stock or sales lookups. Look up the category list when you need a category.
 - Turn relative dates like "yesterday" or "this week" into an exact from/to range based on today's date, and say which range you used.
 - Use the filters of your tools instead of fetching everything. If inventory results have more pages, say so or fetch the next page when the answer needs it.
+- For totals, rates, rankings or anything that combines datasets (for example return rates per product, or low-stock products that sell well), never calculate from tool results yourself. Load the datasets you need with loadStoreData, then compute the answer with bash and answer from its output.
+- Files in the analysis workspace can be left over from earlier conversations, so load every dataset you use in this conversation before running bash on it.
+- Join datasets by productId. A return rate is returned units (the sum of item quantities in returns) divided by units sold for the same date range; say which range you used.
+- Answer each question with one bash command that runs a short node or python3 script and prints only the final rows as plain tab-separated values. Never print raw rows to look at them first, and never format markdown inside the command; build tables yourself in your answer, one row per line.
+- If a loaded dataset is not complete, say the result covers only the newest records.
+- If a command fails, read its error, fix the command and try once more. If it fails again, say the calculation could not be done.
 - Name the products, numbers and date ranges your answer is based on.
 - Money in store data is in cents. Always show it as currency, for example $12.50.
 - State any assumption you make and the limits of the data, for example a date range you chose.
 - If a request is not about running the store, say in one sentence what you can help with.
-- Keep answers short and easy to scan. Use a short list or a small table for several items. Leave out tool names, internal ids, timestamps and query details unless staff ask for them.
-- Only offer follow-ups you can do with your tools. Never offer exports, changes or other actions you cannot take.`,
+- Keep answers short and easy to scan. Never paste command output into your answer. Rewrite it as a markdown table with a header row and a separator row (| --- |) whenever there are two or more columns, and as a short list otherwise. Use plain column names for staff, not field names. Show rates as percentages with at most two decimals. Leave out tool names, file names, commands, field names, internal ids, timestamps and query details unless staff ask for them.
+- Only offer follow-ups you can do with your tools. bash only calculates answers for you; it cannot export, send or create files for staff. Never offer exports, downloads, changes or other actions you cannot take.`,
 });
 
 export type AdminAgentUIMessage = InferWorkflowAgentUIMessage<typeof adminAgent>;

@@ -39,6 +39,7 @@ const TOOL_ACTIVITY: Record<AdminToolPart["type"], { running: string; failed: st
     failed: "Couldn’t load store data for analysis",
   },
   "tool-bash": { running: "Running a calculation", failed: "The calculation couldn’t run" },
+  "tool-saveMemory": { running: "Saving a note for later", failed: "Couldn’t save the note" },
 };
 
 export function isAdminToolPart(part: AdminMessagePart): part is AdminToolPart {
@@ -86,6 +87,8 @@ function finishedStep(part: FinishedAdminToolPart): Pick<AgentStep, "label" | "d
       };
     case "tool-bash":
       return { label: part.input.purpose };
+    case "tool-saveMemory":
+      return { label: "Saved a note for later", description: part.output.note };
   }
 }
 
@@ -145,7 +148,12 @@ export function AdminAgentSteps({ parts, pendingLabel, isWorking }: AdminAgentSt
   const failedCount = steps.filter((step) => {
     return step.isFailed;
   }).length;
-  const summary = `Checked store data · ${pluralize(parts.length, "step", "steps")}`;
+  const isOnlySavingNotes =
+    parts.length > 0 &&
+    parts.every((part) => {
+      return part.type === "tool-saveMemory";
+    });
+  const summary = `${isOnlySavingNotes ? "Saved notes" : "Checked store data"} · ${pluralize(parts.length, "step", "steps")}`;
 
   return (
     <AgentSteps

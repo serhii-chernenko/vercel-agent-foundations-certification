@@ -8,12 +8,18 @@ import { convertToModelMessages } from "ai";
 import { getWritable } from "workflow";
 
 import { adminAgent } from "@/lib/agent";
+import { readAdminMemory } from "@/lib/workflows/steps/read-admin-memory";
 
 export async function adminChatFlow(messages: AdminAgentUIMessage[]) {
   "use workflow";
 
+  const memory = await readAdminMemory().catch(() => {
+    return null;
+  });
+
   await adminAgent.stream({
     messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
     writable: getWritable<ModelCallStreamPart>(),
+    runtimeContext: { memory },
   });
 }

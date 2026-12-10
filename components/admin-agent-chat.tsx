@@ -16,7 +16,7 @@ import type { AdminAgentUIMessage } from "@/lib/agent";
 
 import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
-import { RotateCcw } from "lucide-react";
+import { MessageSquarePlus, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AdminAgentSteps, isAdminToolPart } from "@/components/admin-agent-steps";
@@ -29,6 +29,7 @@ import {
 import {
   PromptInput,
   PromptInputBody,
+  PromptInputButton,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
@@ -190,6 +191,13 @@ export function AdminAgentChat() {
     regenerate();
   };
 
+  const handleNewChat = () => {
+    stop();
+    cancelActiveRun();
+    setMessages([]);
+    setInput("");
+  };
+
   const handleSubmit = (message: PromptInputMessage) => {
     send(message.text.trim());
   };
@@ -249,7 +257,14 @@ export function AdminAgentChat() {
             />
           </PromptInputBody>
           <PromptInputFooter>
-            <PromptInputTools />
+            <PromptInputTools>
+              {messages.length > 0 && (
+                <PromptInputButton onClick={handleNewChat}>
+                  <MessageSquarePlus className="size-4" />
+                  New chat
+                </PromptInputButton>
+              )}
+            </PromptInputTools>
             <PromptInputSubmit
               status={status}
               onStop={handleStop}

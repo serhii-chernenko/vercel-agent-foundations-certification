@@ -17,7 +17,7 @@ import { isStepCount } from "ai";
 import { adminTools } from "@/lib/admin-tools";
 import { shoppingTools } from "@/lib/tools";
 
-export const SHOPPING_AGENT_MODEL = "openai/gpt-5-mini";
+export const AGENT_MODEL = "minimax/minimax-m2.5";
 export const SHOPPING_REPLY_MODEL = "openai/gpt-5.4-nano";
 
 const SHOPPING_INSTRUCTIONS = `You are the shopping assistant of Ship It Shop, an online store for developer swag.
@@ -52,7 +52,7 @@ const MAX_AGENT_STEPS = 8;
 const MAX_ADMIN_AGENT_STEPS = 12;
 
 export const shoppingAgent = new WorkflowAgent({
-  model: SHOPPING_AGENT_MODEL,
+  model: AGENT_MODEL,
   instructions: SHOPPING_INSTRUCTIONS,
   tools: shoppingTools,
   stopWhen: isStepCount(MAX_AGENT_STEPS),
@@ -74,7 +74,7 @@ export const shoppingAgent = new WorkflowAgent({
 export type ShoppingAgentUIMessage = InferWorkflowAgentUIMessage<typeof shoppingAgent>;
 
 export const adminAgent = new WorkflowAgent({
-  model: "openai/gpt-5-mini",
+  model: AGENT_MODEL,
   tools: adminTools,
   stopWhen: isStepCount(MAX_ADMIN_AGENT_STEPS),
   includeMessagesInToolExecution: false,
